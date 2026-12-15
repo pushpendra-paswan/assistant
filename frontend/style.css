@@ -1,0 +1,141 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  display: flex;
+  height: 100vh;
+  margin: 0;
+  color: #1f2933;
+  font: 16px/1.5 system-ui, sans-serif;
+}
+
+button,
+textarea {
+  font: inherit;
+}
+
+button {
+  padding: 8px 14px;
+  border: 1px solid #c5ccd3;
+  border-radius: 6px;
+  background: white;
+  color: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Sidebar */
+
+#sidebar {
+  display: flex;
+  flex-direction: column;
+  width: 260px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 0;
+  border-right: 1px solid #dde2e7;
+  background: #f4f6f8;
+}
+
+#conversations {
+  flex: 1;
+  margin: 12px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+#conversations li {
+  display: flex;
+  border-radius: 6px;
+}
+
+#conversations li.current {
+  background: #dbe4ee;
+}
+
+#conversations button {
+  border-color: transparent;
+  background: none;
+}
+
+#conversations .title {
+  flex: 1;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Chat */
+
+main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+#messages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.message {
+  max-width: 75%;
+  padding: 10px 14px;
+  border-radius: 10px;
+  /* Messages are plain text, so this is what keeps their line breaks. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.message.user {
+  align-self: flex-end;
+  background: #1d5fa8;
+  color: white;
+}
+
+.message.assistant {
+  align-self: flex-start;
+  background: #eef1f4;
+}
+
+.message.assistant:empty::before {
+  content: "Thinking…";
+  color: #66727e;
+}
+
+.message.error {
+  align-self: flex-start;
+  background: #fdeaea;
+  color: #a11d1d;
+}
+
+#form {
+  display: flex;
+  gap: 10px;
+  padding: 12px 20px 20px;
+}
+
+#input {
+  flex: 1;
+  padding: 10px;
+  border: 1px solid #c5ccd3;
+  border-radius: 6px;
+  resize: none;
+}
+
+#send {
+  align-self: flex-end;
+}

@@ -1,10 +1,21 @@
 import uuid
 from datetime import datetime
+from typing import Annotated, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints
 
 
 class ConversationResponse(BaseModel):
     id: uuid.UUID
     title: str
     created_at: datetime
+
+
+class MessageRequest(BaseModel):
+    # Spaces are stripped first, so a message of only spaces counts as empty.
+    content: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class MessageResponse(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str

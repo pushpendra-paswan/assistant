@@ -2,20 +2,22 @@
 
 ## Current status
 
-- Phase 1 (backend foundation) is complete. Last milestone: Milestone 1.
-- Works now: create, list and delete conversations, stored in PostgreSQL.
-- There is no AI and no frontend yet.
+- Phase 2 (basic chat and short-term memory) is complete. Last milestone: Milestone 2.
+- Works now: a chat page with streamed replies, follow-up questions, and old chats that can be reopened or deleted.
+- The assistant remembers only the current chat. There is no memory across chats yet.
+- Tested with the real OpenAI model (`gpt-5.4-mini`).
 
 ## How to run
 
 ```bash
-cp .env.example .env          # first time only
-docker compose up --build     # database, migrations, then the API on port 8000
+cp .env.example .env          # first time only, then set OPENAI_API_KEY in .env
+docker compose up --build     # database, migrations, then the app on port 8000
+docker compose restart app    # needed after changing .env
 docker compose down           # stop and keep the data
 docker compose down -v        # stop and delete the data
 ```
 
-Interactive API docs: http://localhost:8000/docs
+Chat page: http://localhost:8000. Interactive API docs: http://localhost:8000/docs
 
 After changing `app/models.py`, with the containers running:
 
@@ -29,16 +31,22 @@ docker compose exec app alembic check
 
 | File | What it does |
 |---|---|
-| `app/main.py` | Creates the FastAPI app and registers the router |
+| `app/main.py` | Creates the app, opens the checkpointer and compiles the graph at startup, registers routers and the frontend |
 | `app/config.py` | `Settings` class, reads `.env` and builds the SQLAlchemy URL |
 | `app/database.py` | Async engine, `SessionLocal` and the `get_session` dependency |
 | `app/models.py` | SQLAlchemy tables |
-| `app/schemas.py` | Pydantic response models |
+| `app/schemas.py` | Pydantic request and response models |
 | `app/api/conversations.py` | Conversation routes, turns "not found" into a 404 |
-| `app/services/conversation_service.py` | Conversation logic, commits transactions |
+| `app/api/chat.py` | Message routes, the `get_graph` dependency, formats events as server-sent events |
+| `app/services/conversation_service.py` | Conversation logic, also deletes the chat's messages |
+| `app/services/chat_service.py` | Reads old messages, sets the title, runs the graph and yields reply events |
 | `app/repositories/conversation_repository.py` | Conversation queries |
+| `app/ai/graph.py` | The model, the `chat` node and the graph's edges |
+| `app/ai/prompts.py` | System prompt |
+| `frontend/index.html`, `style.css` | The chat page |
+| `frontend/app.js` | Chat list, sending messages, reading the stream |
 | `alembic.ini` | Alembic paths and log output |
-| `alembic/env.py` | Connects Alembic to `Settings` and the models |
+| `alembic/env.py` | Connects Alembic to `Settings` and the models, skips LangGraph's tables |
 | `alembic/script.py.mako` | Alembic's template for new migration files |
 | `alembic/versions/` | Migrations |
 | `docker-compose.yml` | `db` and `app` services |
@@ -53,23 +61,40 @@ docker compose exec app alembic check
 
 Alembic also keeps its own `alembic_version` table.
 
+**Messages are stored by the LangGraph checkpointer**, in `checkpoints`, `checkpoint_blobs` and `checkpoint_writes` (plus `checkpoint_migrations`). LangGraph creates these at startup with `setup()`. The `thread_id` in them is the conversation `id`.
+
 ## API
 
 | Endpoint | Result |
 |---|---|
 | `POST /conversations` | 201 and the new conversation, titled "New chat" |
 | `GET /conversations` | 200 and all conversations, newest first |
-| `DELETE /conversations/{id}` | 204, 404 if it does not exist, 422 if the ID is not a UUID |
+| `DELETE /conversations/{id}` | 204, also deletes the messages |
+| `GET /conversations/{id}/messages` | 200 and a list of `role` (`user` or `assistant`) and `content` |
+| `POST /conversations/{id}/messages` | Takes `{"content": "..."}`, streams the reply. 422 if the message is empty or only spaces |
 
-A conversation is `id`, `title` and `created_at`.
+An unknown conversation returns 404, and an ID that is not a UUID returns 422. A conversation is `id`, `title` and `created_at`.
+
+The reply is a stream of server-sent events:
+
+```
+data: {"type": "token", "text": "..."}       many times
+data: {"type": "done"}                       last, on success
+data: {"type": "error", "message": "..."}    last, on failure
+```
 
 ## Graph
 
-Not built yet.
+```
+START → chat → END
+```
+
+- State: `MessagesState`, the full message history.
+- `chat`: adds the system prompt, calls the model with the full history and saves the reply.
 
 ## Decisions
 
-- **Plain database URL in `.env`:** `config.py` builds the SQLAlchemy one, because LangGraph will need the plain one.
+- **Plain database URL in `.env`:** `config.py` builds the SQLAlchemy one, because the LangGraph checkpointer needs the plain one.
 - **`expire_on_commit=False`:** otherwise reading an object after a commit fails with an async session.
 - **Sync Alembic:** psycopg 3 uses the same URL for sync and async, so migrations need no async code.
 - **No Alembic offline mode:** migrations always run against the real database, so `env.py` leaves out that branch.
@@ -78,7 +103,13 @@ Not built yet.
 - **API only on `127.0.0.1`:** there is no login, so other machines on the network cannot reach it.
 - **Container runs as user 1000:** files it creates in the mounted folder belong to the normal Linux user, not root.
 - **Health check uses `-h localhost`:** Postgres runs a temporary socket-only server on first start, which must not count as ready.
+- **Graph compiled in the lifespan:** the checkpointer needs an open database connection, which exists only while the app runs.
+- **404 check and title before streaming:** once the stream starts, the status code cannot change.
+- **First message found by an empty graph state:** comparing the title with "New chat" would fail for a chat really called that.
+- **Service yields plain dicts, the route makes them SSE:** the service then knows nothing about HTTP.
+- **"New chat" button saves nothing:** the page creates the conversation when the first message is sent, so empty chats do not pile up.
 
 ## Known issues
 
-- None.
+- The checkpointer uses one database connection. If only the database restarts, messages return 500 until `docker compose restart app`.
+- If a reply fails, the user's message stays in the history without an answer, and the model sees it next time.

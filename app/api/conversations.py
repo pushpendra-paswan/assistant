@@ -1,8 +1,10 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
+from langgraph.graph.state import CompiledStateGraph
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.chat import get_graph
 from app.database import get_session
 from app.models import Conversation
 from app.schemas import ConversationResponse
@@ -23,8 +25,10 @@ async def list_conversations(session: AsyncSession = Depends(get_session)) -> li
 
 @router.delete("/{conversation_id}", status_code=204)
 async def delete_conversation(
-    conversation_id: uuid.UUID, session: AsyncSession = Depends(get_session)
+    conversation_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),
+    graph: CompiledStateGraph = Depends(get_graph),
 ) -> None:
-    deleted = await conversation_service.delete_conversation(session, conversation_id)
+    deleted = await conversation_service.delete_conversation(session, graph, conversation_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Conversation not found")

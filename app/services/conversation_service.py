@@ -1,5 +1,6 @@
 import uuid
 
+from langgraph.graph.state import CompiledStateGraph
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Conversation
@@ -16,8 +17,13 @@ async def list_conversations(session: AsyncSession) -> list[Conversation]:
     return await conversation_repository.list_newest_first(session)
 
 
-async def delete_conversation(session: AsyncSession, conversation_id: uuid.UUID) -> bool:
+async def delete_conversation(
+    session: AsyncSession, graph: CompiledStateGraph, conversation_id: uuid.UUID
+) -> bool:
     """Return False if the conversation does not exist."""
     deleted = await conversation_repository.delete_by_id(session, conversation_id)
     await session.commit()
+    if deleted:
+        # The messages are in the checkpointer, not in our own tables.
+        await graph.checkpointer.adelete_thread(str(conversation_id))
     return deleted

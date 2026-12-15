@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Personal AI Assistant</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <!-- Disabling a fieldset disables every button inside it. -->
+    <fieldset id="sidebar">
+      <button id="new-chat">New chat</button>
+      <ul id="conversations"></ul>
+    </fieldset>
+
+    <main>
+      <div id="messages"></div>
+      <form id="form">
+        <textarea id="input" rows="3" aria-label="Message" placeholder="Type a message" autofocus></textarea>
+        <button id="send">Send</button>
+      </form>
+    </main>
+  </body>
+</html>

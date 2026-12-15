@@ -1,6 +1,27 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
-from app.api import conversations
+from app.ai.graph import builder
+from app.api import chat, conversations
+from app.config import settings
 
-app = FastAPI(title="Personal AI Assistant")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    # The app runs inside the "async with", so the checkpointer keeps its
+    # database connection open until shutdown.
+    async with AsyncPostgresSaver.from_conn_string(settings.database_url) as checkpointer:
+        await checkpointer.setup()
+        app.state.graph = builder.compile(checkpointer=checkpointer)
+        yield
+
+
+app = FastAPI(title="Personal AI Assistant", lifespan=lifespan)
 app.include_router(conversations.router)
+app.include_router(chat.router)
+# Last, because "/" matches every path that no router has handled.
+app.mount("/", StaticFiles(directory="frontend", html=True))

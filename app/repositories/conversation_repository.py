@@ -12,6 +12,10 @@ async def add(session: AsyncSession, conversation: Conversation) -> Conversation
     return conversation
 
 
+async def get_by_id(session: AsyncSession, conversation_id: uuid.UUID) -> Conversation | None:
+    return await session.get(Conversation, conversation_id)
+
+
 async def list_newest_first(session: AsyncSession) -> list[Conversation]:
     result = await session.scalars(select(Conversation).order_by(Conversation.created_at.desc()))
     return list(result)
