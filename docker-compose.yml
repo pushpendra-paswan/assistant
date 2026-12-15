@@ -1,0 +1,33 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: assistant
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      # "-h localhost" matters: on first start Postgres runs a temporary server
+      # that only listens on a socket, and it must not count as healthy.
+      test: ["CMD", "pg_isready", "-h", "localhost", "-U", "postgres", "-d", "assistant"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  app:
+    build: .
+    # Not root, so migration files created in the mounted folder belong to you.
+    user: "1000:1000"
+    command: sh -c "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+    ports:
+      # Only reachable from this machine, because the API has no login.
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - .:/code
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

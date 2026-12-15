@@ -1,0 +1,30 @@
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.database import get_session
+from app.models import Conversation
+from app.schemas import ConversationResponse
+from app.services import conversation_service
+
+router = APIRouter(prefix="/conversations", tags=["conversations"])
+
+
+@router.post("", response_model=ConversationResponse, status_code=201)
+async def create_conversation(session: AsyncSession = Depends(get_session)) -> Conversation:
+    return await conversation_service.create_conversation(session)
+
+
+@router.get("", response_model=list[ConversationResponse])
+async def list_conversations(session: AsyncSession = Depends(get_session)) -> list[Conversation]:
+    return await conversation_service.list_conversations(session)
+
+
+@router.delete("/{conversation_id}", status_code=204)
+async def delete_conversation(
+    conversation_id: uuid.UUID, session: AsyncSession = Depends(get_session)
+) -> None:
+    deleted = await conversation_service.delete_conversation(session, conversation_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Conversation not found")

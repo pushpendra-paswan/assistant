@@ -1,0 +1,248 @@
+# Personal AI Assistant
+
+A simple conversational AI web app that starts as a plain chat and grows, one phase at a time, into long-term memory, RAG, tool calling, an agent and MCP.
+
+This is a learning project. The code must be easy to read from top to bottom and easy to explain in an interview. When two solutions work, choose the simpler one.
+
+## How to work on this project
+
+1. Read this file and `PROJECT_CONTEXT.md` before starting any milestone.
+2. Build only the milestone I gave you. Do not start later phases or prepare code for them.
+3. Do not wait for my approval. State a short plan, then implement it. Stop and ask only if the milestone contradicts this file.
+4. Check your work without spending API credit (see "Checking the work").
+5. Update `PROJECT_CONTEXT.md`.
+6. Finish with a short summary: what you built, the files you changed, and what I should try myself.
+
+## PROJECT_CONTEXT.md
+
+`CLAUDE.md` holds the rules and rarely changes. `PROJECT_CONTEXT.md` holds the current state and is updated at the end of every milestone. Create it in the first milestone with these sections:
+
+```
+# Project Context
+## Current status      phase, last milestone completed, what works now
+## How to run          exact commands
+## Files               each important file and what it does, one line each
+## Database            current tables and columns
+## API                 current endpoints
+## Graph               current nodes and edges, as a small text diagram
+## Decisions           choices made and the reason, one line each
+## Known issues        anything broken or unfinished
+```
+
+- Describe the project as it is now. Replace outdated lines instead of adding a diary of changes.
+- Write only what is really in the code. Never list planned work as done.
+- Keep it under about 150 lines.
+
+## Tech stack
+
+| Purpose | Technology |
+|---|---|
+| Backend | Python 3.12+, FastAPI, Pydantic |
+| Database | PostgreSQL with pgvector, SQLAlchemy 2 (async), psycopg 3, Alembic |
+| AI flow | LangGraph |
+| LLM and embeddings | OpenAI through `langchain-openai` |
+| PDF and chunking | `pypdf`, `langchain-text-splitters` |
+| MCP (Phase 7) | `langchain[mcp]` and FastMCP |
+| Frontend | One page in plain HTML, CSS and JavaScript |
+| Running it | Docker Compose |
+
+- The app and the database both run in Docker Compose. Use the `pgvector/pgvector` Postgres image from Phase 1, so the database does not change in Phase 4.
+- Install a library only in the phase that needs it.
+- Library APIs change. If an import or method fails, check the official docs instead of guessing.
+
+## Settings
+
+All settings come from `.env` through one `Settings` class in `app/config.py`. Keep `.env.example` up to date and never commit `.env`.
+
+```
+DATABASE_URL=postgresql://postgres:postgres@db:5432/assistant
+OPENAI_API_KEY=
+CHAT_MODEL=gpt-5.4-mini
+EMBEDDING_MODEL=text-embedding-3-small
+USER_ID=default
+```
+
+- SQLAlchemy needs the prefix `postgresql+psycopg://`, while LangGraph needs `postgresql://`. Store the plain one and build the SQLAlchemy one from it in `config.py`.
+- There is no login. `USER_ID` is one fixed user.
+
+## Folder structure
+
+Create a file only when its phase needs it.
+
+```
+app/
+  main.py            app, startup, routers, static files
+  config.py          settings
+  database.py        engine and session
+  models.py          SQLAlchemy tables
+  schemas.py         Pydantic request and response models
+  api/               conversations.py, chat.py, documents.py (4), notes.py (5)
+  services/          conversation_service.py, chat_service.py, document_service.py (4), note_service.py (5)
+  repositories/      conversation_repository.py, document_repository.py (4), note_repository.py (5)
+  ai/
+    graph.py         state, nodes, edges and compile
+    prompts.py       all prompt text
+    tools.py         tools (5)
+mcp_server/
+  server.py          notes tools over MCP (7)
+frontend/            index.html, style.css, app.js
+alembic/
+docker-compose.yml   Dockerfile   requirements.txt   .env.example
+CLAUDE.md            PROJECT_CONTEXT.md
+```
+
+Numbers in brackets are the phase that adds the file.
+
+## Layering
+
+```
+api  →  services  →  repositories  →  database
+            ↓
+            ai (graph)  →  services (from nodes and tools)
+```
+
+| Layer | Does | Does not |
+|---|---|---|
+| `api/` | Reads the request, calls one service, returns the response or an HTTP error | Run queries, contain business rules, call LangGraph |
+| `services/` | Business logic, commits transactions, starts the graph (`chat_service`) | Know about HTTP, write queries |
+| `repositories/` | Database queries only | Commit, contain business rules |
+| `ai/` | Graph, nodes, prompts, tools | Know about HTTP, write queries |
+
+- A layer calls only the layer below it. The one exception is that graph nodes and tools call services when they need app data.
+- Routes get their session from a FastAPI dependency. Nodes and tools run inside the graph, so they open their own with `async with SessionLocal() as session:`.
+- The message endpoint only passes a message to the graph and streams the reply. It must not know whether the graph uses RAG, tools or an agent. Adding an AI capability should change `ai/`, not `api/chat.py`.
+- The graph is compiled once at startup and reused.
+
+## Coding style
+
+- Write plain, sequential code that reads top to bottom.
+- Do not split code into small helper functions. Create a function only when the code is used in more than one place, or when a framework needs one (a route, a node, a tool).
+- No helper that calls a helper that calls a helper. A reader should reach the real work in one jump.
+- Use plain functions in services and repositories. No base classes, generic repositories, factories, managers or custom decorators.
+- Use library features instead of writing our own version.
+- Keep the whole graph in `graph.py`. Do not give each node its own file.
+- Use async everywhere: routes, services, repositories, nodes and tools.
+- Use clear names and type hints on function parameters and return values.
+- Write short comments that explain why, not what. Skip comments that repeat the code.
+- Handle errors that can really happen: conversation not found, unreadable PDF, OpenAI failure. Do not wrap everything in `try/except`, and never hide an error.
+- No unused code, extra options, or "might need later" code.
+- No new file without a clear reason.
+
+The style I want:
+
+```python
+# api/conversations.py
+@router.post("", response_model=ConversationResponse, status_code=201)
+async def create_conversation(session: AsyncSession = Depends(get_session)):
+    return await conversation_service.create_conversation(session)
+
+
+# services/conversation_service.py
+async def create_conversation(session: AsyncSession) -> Conversation:
+    conversation = await conversation_repository.add(session, Conversation(title="New chat"))
+    await session.commit()
+    return conversation
+
+
+# repositories/conversation_repository.py
+async def add(session: AsyncSession, conversation: Conversation) -> Conversation:
+    session.add(conversation)
+    await session.flush()
+    return conversation
+```
+
+```python
+# ai/graph.py
+async def chat(state: MessagesState):
+    messages = [SystemMessage(SYSTEM_PROMPT)] + state["messages"]
+    return {"messages": [await llm.ainvoke(messages)]}
+```
+
+## Database
+
+| Table | Columns | Phase |
+|---|---|---|
+| `conversations` | id (UUID), title, created_at | 1 |
+| `documents` | id, filename, created_at | 4 |
+| `document_chunks` | id, document_id, page_number, content, embedding | 4 |
+| `notes` | id, title, content, created_at | 5 |
+
+- Every change to these tables goes through an Alembic migration. Never use `create_all`.
+- **Messages are stored once, by the LangGraph checkpointer.** Do not create a `messages` table. To show an old chat, read the messages from the graph state.
+- LangGraph creates its own tables when `setup()` runs at startup. Exclude them in `alembic/env.py`, or autogenerate will try to drop them: names starting with `checkpoint` or `store`, plus `vector_migrations`.
+- The conversation `id` is the LangGraph `thread_id`. Deleting a conversation must also delete its thread from the checkpointer.
+
+## API
+
+| Endpoint | Purpose | Phase |
+|---|---|---|
+| `POST`, `GET /conversations` | Create and list chats | 1 |
+| `DELETE /conversations/{id}` | Delete a chat | 1 |
+| `GET /conversations/{id}/messages` | Open an old chat | 2 |
+| `POST /conversations/{id}/messages` | Send a message, stream the reply | 2 |
+| `POST`, `GET /documents`, `DELETE /documents/{id}` | Manage PDFs | 4 |
+| `GET /notes` | List saved notes | 5 |
+| `POST /conversations/{id}/approve` | Approve or reject an action, stream the rest | 6 |
+
+## Phases
+
+Each phase must end with a working app.
+
+### Phase 1: Backend foundation
+Docker Compose, settings, database, Alembic, and create, list and delete conversations.
+
+### Phase 2: Basic chat and short-term memory
+`START → chat → END`
+- Use `MessagesState` and `AsyncPostgresSaver`. Send the full history to the model. No summarizing or trimming.
+- Stream the reply as server-sent events. Read it in the browser with `fetch`, because `EventSource` cannot send a POST request.
+- **Send only text from the `chat` node to the browser** (check `langgraph_node` in the stream metadata). Later nodes also call the model, and their output must not appear in the chat.
+- The title is the first 50 characters of the first message. No model call for this.
+- In the frontend, show messages with `textContent`, never `innerHTML`.
+
+### Phase 3: Long-term memory
+`START → load_memory → chat → save_memory → END`
+- Use `AsyncPostgresStore` with the namespace `("memories", USER_ID)`.
+- `load_memory` reads the saved facts into the state, and `chat` adds them to the system prompt.
+- `save_memory` gives the model the latest user message and the existing facts. Structured output returns facts to save (`key`, `value`) and keys to delete. Reusing a key updates the old fact instead of adding a duplicate.
+- Save only lasting facts and preferences the user stated. Never save passwords, keys, card numbers or similar.
+
+### Phase 4: RAG
+`START → load_memory → retrieve → chat → save_memory → END`
+- Upload: read the PDF with `pypdf`, split each page with `RecursiveCharacterTextSplitter`, embed the chunks and save them with their page numbers. Do this inside the request, with no background job.
+- PDFs contain only text. Reject a file with no readable text with a clear error.
+- `retrieve` embeds the question and gets the closest chunks with pgvector cosine distance. All chats share all documents.
+- Keep the chunks in a separate state field, not in `messages`.
+- Answers name the file and page. If the chunks do not contain the answer, the assistant says so.
+
+### Phase 5: Tool calling
+`START → load_memory → chat ⇄ tools → save_memory → END`
+- Tools: `search_documents`, `add_note`, `list_notes`, `calculator`.
+- Remove the `retrieve` node. Retrieval becomes `search_documents`, so the model decides when to search.
+- Use `ToolNode` with `handle_tool_errors=True`, so a failed tool returns an error message to the model instead of breaking the chat.
+- `calculator` takes two numbers and an operation. Never use `eval`.
+- Allow at most 8 tool rounds per user message. After that, call the model with `tool_choice="none"` so it must answer.
+
+### Phase 6: Agent
+`START → load_memory → plan → chat ⇄ tools → save_memory → END`, with `approval` between `chat` and `tools`
+- `plan` uses structured output to return a short list of steps. For a simple question the list is empty and the chat works as before.
+- If the model wants to call `add_note`, go to the `approval` node first. Other tools run without approval.
+- `approval` pauses with `interrupt()`, and `/approve` continues with `Command(resume=...)`. The node runs again from its start after resuming, so do nothing before `interrupt()` that must not happen twice.
+- If the user rejects, add a `ToolMessage` for **every** tool call in that message and return to `chat`. OpenAI returns an error if any tool call has no reply.
+- While an approval is waiting, disable the input box and return 409 for new messages.
+
+### Phase 7: MCP
+The graph does not change. `add_note` and `list_notes` now come from an MCP server.
+- `mcp_server/server.py` exposes the two tools with FastMCP over HTTP, reuses `note_service`, and runs as its own Compose service on the internal network.
+- Connect with `MCPAdapter` from `langchain.mcp`. It replaces the older `langchain-mcp-adapters` package. It is in beta, so pin the version and check the docs first.
+- `add_note` must still go through `approval`.
+
+## Checking the work
+
+- **Do not run anything that calls OpenAI**, because it costs credit. This includes chat, embeddings and document uploads. List those checks for me to try.
+- Do check everything else: containers start, migrations run, the app imports, and endpoints that do not use OpenAI work.
+- Do not write an automated test suite unless I ask.
+- Say clearly what you checked and what you did not.
+
+## Out of scope
+
+Login, Redis, Celery, microservices (except the Phase 7 MCP server), Kubernetes, deployment, multiple agents, frontend frameworks, and scanned PDFs or tables. Do not add these unless I ask.
