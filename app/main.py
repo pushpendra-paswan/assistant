@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from langgraph.store.postgres.aio import AsyncPostgresStore
 
 from app.ai.graph import builder
 from app.api import chat, conversations
@@ -12,11 +13,15 @@ from app.config import settings
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    # The app runs inside the "async with", so the checkpointer keeps its
-    # database connection open until shutdown.
-    async with AsyncPostgresSaver.from_conn_string(settings.database_url) as checkpointer:
+    # The app runs inside the "async with", so the checkpointer and the store
+    # keep their database connections open until shutdown.
+    async with (
+        AsyncPostgresSaver.from_conn_string(settings.database_url) as checkpointer,
+        AsyncPostgresStore.from_conn_string(settings.database_url) as store,
+    ):
         await checkpointer.setup()
-        app.state.graph = builder.compile(checkpointer=checkpointer)
+        await store.setup()
+        app.state.graph = builder.compile(checkpointer=checkpointer, store=store)
         yield
 
 

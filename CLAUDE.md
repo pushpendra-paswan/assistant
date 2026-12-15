@@ -9,7 +9,7 @@ This is a learning project. The code must be easy to read from top to bottom and
 1. Read this file and `PROJECT_CONTEXT.md` before starting any milestone.
 2. Build only the milestone I gave you. Do not start later phases or prepare code for them.
 3. Do not wait for my approval. State a short plan, then implement it. Stop and ask only if the milestone contradicts this file.
-4. Check your work without spending API credit (see "Checking the work").
+4. Check your work with the real model (see "Checking the work").
 5. Update `PROJECT_CONTEXT.md`.
 6. Finish with a short summary: what you built, the files you changed, and what I should try myself.
 
@@ -238,8 +238,13 @@ The graph does not change. `add_note` and `list_notes` now come from an MCP serv
 
 ## Checking the work
 
-- **Do not run anything that calls OpenAI**, because it costs credit. This includes chat, embeddings and document uploads. List those checks for me to try.
-- Do check everything else: containers start, migrations run, the app imports, and endpoints that do not use OpenAI work.
+- Test AI features with the real OpenAI models from `.env`. Do not use fake models, except to force an error that the real model will not produce.
+- Keep the cost low: short messages, small files, and only the calls needed to check the milestone. Do not repeat a passed check unless the code behind it changed.
+- Never print, log or change `OPENAI_API_KEY`. If a call fails because of the key or credit, stop and tell me.
+- Model replies vary. Check that the meaning is right, not the exact words.
+- Run checks that save memory with `USER_ID=test`, so they do not touch my own facts.
+- Delete all test data and temporary scripts afterwards. Never delete my data.
+- Also check the parts without AI: containers, migrations and endpoints.
 - Do not write an automated test suite unless I ask.
 - Say clearly what you checked and what you did not.
 
