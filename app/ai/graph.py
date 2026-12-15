@@ -8,6 +8,8 @@ from pydantic import BaseModel
 
 from app.ai.prompts import MEMORY_PROMPT, SYSTEM_PROMPT
 from app.config import settings
+from app.database import SessionLocal
+from app.services import document_service
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +21,7 @@ MEMORY_NAMESPACE = ("memories", settings.user_id)
 
 class State(MessagesState):
     facts: dict[str, str]
+    chunks: list[dict]  # the search results for the latest question
 
 
 class Fact(BaseModel):
@@ -46,9 +49,20 @@ async def load_memory(state: State, runtime: Runtime) -> dict:
     return {"facts": {item.key: item.value["value"] for item in items}}
 
 
+async def retrieve(state: State) -> dict:
+    question = filter_messages(state["messages"], include_types="human")[-1].text
+    async with SessionLocal() as session:
+        # This replaces the chunks of the previous question, even with an empty list.
+        return {"chunks": await document_service.search(session, question)}
+
+
 async def chat(state: State) -> dict:
+    chunks = "\n\n".join(
+        f"[{chunk['filename']}, page {chunk['page_number']}]\n{chunk['content']}"
+        for chunk in state["chunks"]
+    )
     # The system prompt is added here and not returned, so it is never saved.
-    system_message = SystemMessage(SYSTEM_PROMPT.format(facts=state["facts"]))
+    system_message = SystemMessage(SYSTEM_PROMPT.format(facts=state["facts"], chunks=chunks))
     return {"messages": [await llm.ainvoke([system_message] + state["messages"])]}
 
 
@@ -72,9 +86,11 @@ async def save_memory(state: State, runtime: Runtime) -> None:
 # a database connection that does not exist yet when this file is imported.
 builder = StateGraph(State)
 builder.add_node("load_memory", load_memory)
+builder.add_node("retrieve", retrieve)
 builder.add_node("chat", chat)
 builder.add_node("save_memory", save_memory)
 builder.add_edge(START, "load_memory")
-builder.add_edge("load_memory", "chat")
+builder.add_edge("load_memory", "retrieve")
+builder.add_edge("retrieve", "chat")
 builder.add_edge("chat", "save_memory")
 builder.add_edge("save_memory", END)

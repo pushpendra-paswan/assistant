@@ -1,5 +1,8 @@
 const sidebar = document.getElementById("sidebar");
 const conversationList = document.getElementById("conversations");
+const documentList = document.getElementById("documents");
+const fileInput = document.getElementById("file");
+const uploadButton = document.getElementById("upload");
 const messageList = document.getElementById("messages");
 const form = document.getElementById("form");
 const input = document.getElementById("input");
@@ -8,7 +11,7 @@ const sendButton = document.getElementById("send");
 let currentId = null; // null is a new chat, which is created when its first message is sent
 let busy = false;
 
-// While busy, the user cannot send, switch or delete chats.
+// While busy, the user cannot send, or use anything in the sidebar.
 function setBusy(value) {
   busy = value;
   sidebar.disabled = value;
@@ -18,7 +21,13 @@ function setBusy(value) {
 async function request(url, options) {
   const response = await fetch(url, options);
   if (!response.ok) {
-    throw new Error(`The request failed with status ${response.status}.`);
+    // Our own errors are JSON with a readable "detail". Other errors may not be.
+    const body = await response.json().catch(() => null);
+    throw new Error(
+      typeof body?.detail === "string"
+        ? body.detail
+        : `The request failed with status ${response.status}.`
+    );
   }
   return response;
 }
@@ -95,6 +104,57 @@ async function deleteConversation(conversation) {
   setBusy(false);
 }
 
+async function loadDocuments() {
+  const response = await request("/documents");
+  const documents = await response.json();
+
+  documentList.replaceChildren();
+  for (const doc of documents) {
+    const name = document.createElement("span");
+    name.className = "title";
+    name.textContent = doc.filename;
+    name.title = doc.filename;
+
+    const deleteButton = document.createElement("button");
+    deleteButton.textContent = "✕";
+    deleteButton.ariaLabel = `Delete ${doc.filename}`;
+    deleteButton.onclick = () => deleteDocument(doc);
+
+    const item = document.createElement("li");
+    item.append(name, deleteButton);
+    documentList.append(item);
+  }
+}
+
+async function uploadDocument(file) {
+  const body = new FormData();
+  body.append("file", file);
+
+  setBusy(true);
+  uploadButton.textContent = "Uploading...";
+  try {
+    await request("/documents", { method: "POST", body });
+    await loadDocuments();
+  } catch (error) {
+    addMessage("error", error.message);
+  }
+  uploadButton.textContent = "Upload PDF";
+  setBusy(false);
+}
+
+async function deleteDocument(doc) {
+  if (!confirm(`Delete "${doc.filename}"?`)) return;
+
+  setBusy(true);
+  try {
+    await request(`/documents/${doc.id}`, { method: "DELETE" });
+    await loadDocuments();
+  } catch (error) {
+    addMessage("error", error.message);
+  }
+  setBusy(false);
+}
+
 async function sendMessage(content) {
   setBusy(true);
   addMessage("user", content);
@@ -152,6 +212,15 @@ async function sendMessage(content) {
 
 document.getElementById("new-chat").onclick = newChat;
 
+uploadButton.onclick = () => fileInput.click();
+
+fileInput.onchange = () => {
+  const file = fileInput.files[0];
+  // Without this, choosing the same file again would not fire "change".
+  fileInput.value = "";
+  uploadDocument(file);
+};
+
 form.onsubmit = (event) => {
   event.preventDefault();
   const content = input.value.trim();
@@ -169,3 +238,4 @@ input.onkeydown = (event) => {
 };
 
 loadConversations().catch((error) => addMessage("error", error.message));
+loadDocuments().catch((error) => addMessage("error", error.message));

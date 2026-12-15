@@ -1,0 +1,73 @@
+import uuid
+from io import BytesIO
+
+from langchain_openai import OpenAIEmbeddings
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+from pypdf import PdfReader
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import settings
+from app.models import Document, DocumentChunk
+from app.repositories import document_repository
+
+MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
+
+splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=150)
+embeddings = OpenAIEmbeddings(model=settings.embedding_model, api_key=settings.openai_api_key)
+
+
+class InvalidFileError(Exception):
+    """The file cannot be used. The message is written for the user."""
+
+
+async def create_document(session: AsyncSession, filename: str, data: bytes) -> Document:
+    if len(data) > MAX_FILE_SIZE:
+        raise InvalidFileError("The file is larger than 10 MB.")
+    # A PDF may have a few other bytes before its header.
+    if b"%PDF-" not in data[:1024]:
+        raise InvalidFileError("The file is not a PDF.")
+
+    try:
+        pages = [page.extract_text() for page in PdfReader(BytesIO(data)).pages]
+    except Exception as error:
+        # A damaged file can make pypdf fail in many ways, not only with its own errors.
+        raise InvalidFileError(
+            "The PDF could not be read. It may be damaged or password-protected."
+        ) from error
+
+    # Splitting page by page gives every chunk exactly one page number.
+    chunks = []
+    for page_number, text in enumerate(pages, start=1):
+        # PostgreSQL cannot store NUL characters or the broken characters (half
+        # of a surrogate pair) that some PDFs contain.
+        text = text.replace("\x00", "").encode("utf-8", "ignore").decode("utf-8")
+        for content in splitter.split_text(text):
+            chunks.append(DocumentChunk(page_number=page_number, content=content))
+    if not chunks:
+        raise InvalidFileError("The PDF has no readable text. Scanned pages are not supported.")
+
+    # Nothing is saved before this call, so an OpenAI failure leaves nothing behind.
+    vectors = await embeddings.aembed_documents([chunk.content for chunk in chunks])
+    for chunk, vector in zip(chunks, vectors, strict=True):
+        chunk.embedding = vector
+
+    document = await document_repository.add(session, Document(filename=filename, chunks=chunks))
+    await session.commit()
+    return document
+
+
+async def list_documents(session: AsyncSession) -> list[Document]:
+    return await document_repository.list_newest_first(session)
+
+
+async def delete_document(session: AsyncSession, document_id: uuid.UUID) -> bool:
+    """Return False if the document does not exist."""
+    deleted = await document_repository.delete_by_id(session, document_id)
+    await session.commit()
+    return deleted
+
+
+async def search(session: AsyncSession, question: str) -> list[dict]:
+    """Return the closest chunks, each with filename, page_number and content."""
+    embedding = await embeddings.aembed_query(question)
+    return await document_repository.find_closest_chunks(session, embedding)

@@ -43,34 +43,56 @@ button:disabled {
   background: #f4f6f8;
 }
 
-#conversations {
-  flex: 1;
+#sidebar h2 {
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid #dde2e7;
+  font-size: 16px;
+}
+
+#sidebar ul {
   margin: 12px 0 0;
   padding: 0;
   overflow-y: auto;
   list-style: none;
 }
 
-#conversations li {
+#conversations {
+  flex: 1;
+}
+
+#documents {
+  max-height: 30%;
+}
+
+#upload {
+  margin-top: 12px;
+}
+
+#sidebar li {
   display: flex;
   border-radius: 6px;
 }
 
-#conversations li.current {
+#sidebar li.current {
   background: #dbe4ee;
 }
 
-#conversations button {
+#sidebar li button {
   border-color: transparent;
   background: none;
 }
 
-#conversations .title {
+#sidebar .title {
   flex: 1;
   overflow: hidden;
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+#documents .title {
+  padding: 8px 14px;
 }
 
 /* Chat */

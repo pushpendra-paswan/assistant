@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     database_url: str
     openai_api_key: SecretStr  # hidden when printed or logged
     chat_model: str
+    embedding_model: str
     user_id: str
 
     @property

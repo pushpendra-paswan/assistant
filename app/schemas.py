@@ -19,3 +19,9 @@ class MessageRequest(BaseModel):
 class MessageResponse(BaseModel):
     role: Literal["user", "assistant"]
     content: str
+
+
+class DocumentResponse(BaseModel):
+    id: uuid.UUID
+    filename: str
+    created_at: datetime

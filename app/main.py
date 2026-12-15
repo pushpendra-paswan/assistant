@@ -7,7 +7,7 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.store.postgres.aio import AsyncPostgresStore
 
 from app.ai.graph import builder
-from app.api import chat, conversations
+from app.api import chat, conversations, documents
 from app.config import settings
 
 
@@ -28,5 +28,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="Personal AI Assistant", lifespan=lifespan)
 app.include_router(conversations.router)
 app.include_router(chat.router)
+app.include_router(documents.router)
 # Last, because "/" matches every path that no router has handled.
 app.mount("/", StaticFiles(directory="frontend", html=True))
