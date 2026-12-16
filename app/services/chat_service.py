@@ -18,10 +18,15 @@ async def get_messages(
     if await conversation_repository.get_by_id(session, conversation_id) is None:
         return None
     state = await graph.aget_state({"configurable": {"thread_id": str(conversation_id)}})
-    return [
-        {"role": "user" if message.type == "human" else "assistant", "content": message.text}
-        for message in state.values.get("messages", [])
-    ]
+    # Turn each LangChain message into a plain dict for the page.
+    messages = []
+    for message in state.values.get("messages", []):
+        if message.type == "human":
+            role = "user"
+        else:
+            role = "assistant"
+        messages.append({"role": role, "content": message.text})
+    return messages
 
 
 async def prepare_conversation(

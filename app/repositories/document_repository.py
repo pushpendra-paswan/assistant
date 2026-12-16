@@ -31,4 +31,8 @@ async def find_closest_chunks(session: AsyncSession, embedding: list[float]) -> 
         .order_by(DocumentChunk.embedding.cosine_distance(embedding))
         .limit(5)
     )
-    return [dict(row) for row in result.mappings()]
+    # Turn each database row into a plain dict.
+    chunks = []
+    for row in result.mappings():
+        chunks.append(dict(row))
+    return chunks

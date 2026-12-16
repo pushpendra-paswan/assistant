@@ -1,5 +1,6 @@
 import json
 import uuid
+from collections.abc import AsyncIterator
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
@@ -43,10 +44,12 @@ async def send_message(
     if not found:
         raise HTTPException(status_code=404, detail="Conversation not found")
 
-    events = chat_service.stream_reply(graph, conversation_id, message.content)
-    # A blank line ends a server-sent event. JSON escapes the line breaks inside
-    # the reply, so they cannot end an event too early.
-    return StreamingResponse(
-        (f"data: {json.dumps(event)}\n\n" async for event in events),
-        media_type="text/event-stream",
-    )
+    # "yield" sends each event as soon as it is ready. Collecting them in a list
+    # first would show the whole reply only at the end.
+    async def event_stream() -> AsyncIterator[str]:
+        async for event in chat_service.stream_reply(graph, conversation_id, message.content):
+            # A blank line ends a server-sent event. JSON escapes the line breaks
+            # inside the reply, so they cannot end an event too early.
+            yield f"data: {json.dumps(event)}\n\n"
+
+    return StreamingResponse(event_stream(), media_type="text/event-stream")

@@ -28,7 +28,11 @@ async def create_document(session: AsyncSession, filename: str, data: bytes) -> 
         raise InvalidFileError("The file is not a PDF.")
 
     try:
-        pages = [page.extract_text() for page in PdfReader(BytesIO(data)).pages]
+        pages = []                           # start with an empty list
+        reader = PdfReader(BytesIO(data))    # open the PDF
+        for page in reader.pages:            # go to each page, one by one
+            text = page.extract_text()       # copy the text from this page
+            pages.append(text)               # add it to the list
     except Exception as error:
         # A damaged file can make pypdf fail in many ways, not only with its own errors.
         raise InvalidFileError(
@@ -46,8 +50,13 @@ async def create_document(session: AsyncSession, filename: str, data: bytes) -> 
     if not chunks:
         raise InvalidFileError("The PDF has no readable text. Scanned pages are not supported.")
 
+    # OpenAI needs only the text of each chunk.
+    contents = []
+    for chunk in chunks:
+        contents.append(chunk.content)
+
     # Nothing is saved before this call, so an OpenAI failure leaves nothing behind.
-    vectors = await embeddings.aembed_documents([chunk.content for chunk in chunks])
+    vectors = await embeddings.aembed_documents(contents)
     for chunk, vector in zip(chunks, vectors, strict=True):
         chunk.embedding = vector
 

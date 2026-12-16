@@ -46,7 +46,11 @@ memory_llm = ChatOpenAI(
 async def load_memory(state: State, runtime: Runtime) -> dict:
     # Without a limit, asearch returns only 10 items.
     items = await runtime.store.asearch(MEMORY_NAMESPACE, limit=100)
-    return {"facts": {item.key: item.value["value"] for item in items}}
+    # Build one dict with all facts, for example {"preferred_language": "Python"}.
+    facts = {}
+    for item in items:
+        facts[item.key] = item.value["value"]
+    return {"facts": facts}
 
 
 async def retrieve(state: State) -> dict:
@@ -57,10 +61,13 @@ async def retrieve(state: State) -> dict:
 
 
 async def chat(state: State) -> dict:
-    chunks = "\n\n".join(
-        f"[{chunk['filename']}, page {chunk['page_number']}]\n{chunk['content']}"
-        for chunk in state["chunks"]
-    )
+    # Write the file and page above each chunk, so the model can name its source.
+    chunk_texts = []
+    for chunk in state["chunks"]:
+        source = f"[{chunk['filename']}, page {chunk['page_number']}]"
+        chunk_texts.append(f"{source}\n{chunk['content']}")
+    chunks = "\n\n".join(chunk_texts)
+
     # The system prompt is added here and not returned, so it is never saved.
     system_message = SystemMessage(SYSTEM_PROMPT.format(facts=state["facts"], chunks=chunks))
     return {"messages": [await llm.ainvoke([system_message] + state["messages"])]}
