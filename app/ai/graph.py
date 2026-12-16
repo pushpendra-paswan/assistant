@@ -1,13 +1,21 @@
 import logging
+from typing import Literal
 
-from langchain_core.messages import RemoveMessage, SystemMessage, filter_messages
+from langchain_core.messages import RemoveMessage, SystemMessage, ToolMessage, filter_messages
 from langchain_openai import ChatOpenAI
 from langgraph.graph import END, START, MessagesState, StateGraph
-from langgraph.prebuilt import ToolNode, tools_condition
+from langgraph.prebuilt import ToolNode
 from langgraph.runtime import Runtime
+from langgraph.types import Command, interrupt
 from pydantic import BaseModel
 
-from app.ai.prompts import MEMORY_PROMPT, SYSTEM_PROMPT
+from app.ai.prompts import (
+    FOLLOW_PLAN_PROMPT,
+    MEMORY_PROMPT,
+    PLAN_PROMPT,
+    REJECTED_MESSAGE,
+    SYSTEM_PROMPT,
+)
 from app.ai.tools import tools
 from app.config import settings
 
@@ -28,6 +36,11 @@ MEMORY_NAMESPACE = ("memories", settings.user_id)
 
 class State(MessagesState):
     facts: dict[str, str]
+    plan: list[str]  # empty when the request needs no plan
+
+
+class Plan(BaseModel):
+    steps: list[str]
 
 
 class Fact(BaseModel):
@@ -42,11 +55,13 @@ class MemoryChanges(BaseModel):
     delete: list[str]
 
 
-# Streaming is off because nobody reads this output as it arrives, and streamed
-# structured output prints a warning with the user's facts to the log.
-memory_llm = ChatOpenAI(
+# For structured output. Streaming is off because nobody reads this output as it
+# arrives, and streaming it prints a warning with the user's data to the log.
+structured_llm = ChatOpenAI(
     model=settings.chat_model, api_key=settings.openai_api_key, disable_streaming=True
-).with_structured_output(MemoryChanges)
+)
+plan_llm = structured_llm.with_structured_output(Plan)
+memory_llm = structured_llm.with_structured_output(MemoryChanges)
 
 
 async def load_memory(state: State, runtime: Runtime) -> dict:
@@ -66,6 +81,28 @@ async def load_memory(state: State, runtime: Runtime) -> dict:
     return {"facts": facts}
 
 
+async def plan(state: State) -> dict:
+    tool_names = []
+    for tool in tools:
+        tool_names.append(tool.name)
+    system_message = SystemMessage(PLAN_PROMPT.format(tools=", ".join(tool_names)))
+
+    try:
+        result = await plan_llm.ainvoke([system_message] + state["messages"])
+        steps = result.steps
+    except Exception:
+        # The assistant can also answer without a plan.
+        logger.exception("Planning failed")
+        steps = []
+
+    # One step is not a plan, even if the model returns it.
+    if len(steps) == 1:
+        steps = []
+    # Always return the plan, also an empty one. Otherwise the plan of the
+    # previous message would stay in the state.
+    return {"plan": steps}
+
+
 async def chat(state: State) -> dict:
     # Count the tool rounds since the latest user message, from the end backwards.
     tool_rounds = 0
@@ -76,8 +113,14 @@ async def chat(state: State) -> dict:
             tool_rounds += 1
 
     # The system prompt is added here and not returned, so it is never saved.
-    system_message = SystemMessage(SYSTEM_PROMPT.format(facts=state["facts"]))
-    messages = [system_message] + state["messages"]
+    prompt = SYSTEM_PROMPT.format(facts=state["facts"])
+    if state["plan"]:
+        # Write one numbered line for each step, for example "1. Search the rules".
+        step_lines = []
+        for number, step in enumerate(state["plan"], start=1):
+            step_lines.append(f"{number}. {step}")
+        prompt += FOLLOW_PLAN_PROMPT.format(steps="\n".join(step_lines))
+    messages = [SystemMessage(prompt)] + state["messages"]
     if tool_rounds < MAX_TOOL_ROUNDS:
         reply = await llm_with_tools.ainvoke(messages)
     else:
@@ -86,6 +129,39 @@ async def chat(state: State) -> dict:
     for tool_call in reply.tool_calls:
         logger.info("Tool call: %s %s", tool_call["name"], tool_call["args"])
     return {"messages": [reply]}
+
+
+def choose_next_node(state: State) -> Literal["approval", "tools", "save_memory"]:
+    tool_calls = state["messages"][-1].tool_calls
+    if not tool_calls:
+        return "save_memory"
+    for tool_call in tool_calls:
+        if tool_call["name"] == "add_note":
+            return "approval"
+    return "tools"
+
+
+async def approval(state: State) -> Command[Literal["tools", "chat"]]:
+    tool_calls = state["messages"][-1].tool_calls
+    notes = []
+    for tool_call in tool_calls:
+        if tool_call["name"] == "add_note":
+            args = tool_call["args"]
+            notes.append({"title": args["title"], "content": args["content"]})
+
+    # The graph stops here until the user decides, and then this node runs again
+    # from its first line. So nothing above may save or change anything. The
+    # second time, interrupt() does not stop but returns the decision.
+    approved = interrupt({"notes": notes})
+    if approved:
+        return Command(goto="tools")
+
+    # OpenAI returns an error if any tool call has no result, so every call in
+    # this message needs one, also a search that was requested next to the note.
+    results = []
+    for tool_call in tool_calls:
+        results.append(ToolMessage(REJECTED_MESSAGE, tool_call_id=tool_call["id"]))
+    return Command(goto="chat", update={"messages": results})
 
 
 async def save_memory(state: State, runtime: Runtime) -> None:
@@ -108,15 +184,17 @@ async def save_memory(state: State, runtime: Runtime) -> None:
 # a database connection that does not exist yet when this file is imported.
 builder = StateGraph(State)
 builder.add_node("load_memory", load_memory)
+builder.add_node("plan", plan)
 builder.add_node("chat", chat)
+# No edges from here: the node returns a Command that names the next node.
+builder.add_node("approval", approval)
 # With handle_tool_errors, a failed tool returns an error message to the model
 # instead of stopping the graph.
 builder.add_node("tools", ToolNode(tools, handle_tool_errors=True))
 builder.add_node("save_memory", save_memory)
 builder.add_edge(START, "load_memory")
-builder.add_edge("load_memory", "chat")
-# tools_condition returns "tools" if the reply has tool calls, otherwise END.
-# Our graph still has to save the memory then, so END is replaced.
-builder.add_conditional_edges("chat", tools_condition, {"tools": "tools", END: "save_memory"})
+builder.add_edge("load_memory", "plan")
+builder.add_edge("plan", "chat")
+builder.add_conditional_edges("chat", choose_next_node)
 builder.add_edge("tools", "chat")
 builder.add_edge("save_memory", END)

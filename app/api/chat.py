@@ -5,51 +5,80 @@ from collections.abc import AsyncIterator
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from langgraph.graph.state import CompiledStateGraph
+from langgraph.types import Command
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_session
-from app.schemas import MessageRequest, MessageResponse
+from app.schemas import ApprovalRequest, ChatResponse, MessageRequest
 from app.services import chat_service
 
-router = APIRouter(prefix="/conversations/{conversation_id}/messages", tags=["chat"])
+router = APIRouter(prefix="/conversations/{conversation_id}", tags=["chat"])
 
 
 async def get_graph(request: Request) -> CompiledStateGraph:
     return request.app.state.graph
 
 
-@router.get("", response_model=list[MessageResponse])
+async def event_stream(
+    graph: CompiledStateGraph, conversation_id: uuid.UUID, graph_input: dict | Command
+) -> AsyncIterator[str]:
+    # "yield" sends each event as soon as it is ready. Collecting them in a list
+    # first would show the whole reply only at the end.
+    async for event in chat_service.stream_reply(graph, conversation_id, graph_input):
+        # A blank line ends a server-sent event. JSON escapes the line breaks
+        # inside the reply, so they cannot end an event too early.
+        yield f"data: {json.dumps(event)}\n\n"
+
+
+@router.get("/messages", response_model=ChatResponse)
 async def get_messages(
     conversation_id: uuid.UUID,
     session: AsyncSession = Depends(get_session),
     graph: CompiledStateGraph = Depends(get_graph),
-) -> list[dict[str, str]]:
-    messages = await chat_service.get_messages(session, graph, conversation_id)
-    if messages is None:
+) -> dict:
+    chat = await chat_service.get_chat(session, graph, conversation_id)
+    if chat is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
-    return messages
+    return chat
 
 
-@router.post("")
+@router.post("/messages")
 async def send_message(
     conversation_id: uuid.UUID,
     message: MessageRequest,
     session: AsyncSession = Depends(get_session),
     graph: CompiledStateGraph = Depends(get_graph),
 ) -> StreamingResponse:
-    # This runs before the stream starts, while a 404 is still possible.
-    found = await chat_service.prepare_conversation(
-        session, graph, conversation_id, message.content
-    )
-    if not found:
+    # This runs before the stream starts, while a 404 or 409 is still possible.
+    try:
+        graph_input = await chat_service.prepare_message(
+            session, graph, conversation_id, message.content
+        )
+    except chat_service.ApprovalError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    if graph_input is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
+    return StreamingResponse(
+        event_stream(graph, conversation_id, graph_input), media_type="text/event-stream"
+    )
 
-    # "yield" sends each event as soon as it is ready. Collecting them in a list
-    # first would show the whole reply only at the end.
-    async def event_stream() -> AsyncIterator[str]:
-        async for event in chat_service.stream_reply(graph, conversation_id, message.content):
-            # A blank line ends a server-sent event. JSON escapes the line breaks
-            # inside the reply, so they cannot end an event too early.
-            yield f"data: {json.dumps(event)}\n\n"
 
-    return StreamingResponse(event_stream(), media_type="text/event-stream")
+@router.post("/approve")
+async def approve(
+    conversation_id: uuid.UUID,
+    decision: ApprovalRequest,
+    session: AsyncSession = Depends(get_session),
+    graph: CompiledStateGraph = Depends(get_graph),
+) -> StreamingResponse:
+    # Before the stream starts, as in send_message.
+    try:
+        graph_input = await chat_service.prepare_approval(
+            session, graph, conversation_id, decision.approved
+        )
+    except chat_service.ApprovalError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    if graph_input is None:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return StreamingResponse(
+        event_stream(graph, conversation_id, graph_input), media_type="text/event-stream"
+    )

@@ -2,11 +2,13 @@
 
 ## Current status
 
-- Phase 5 (tool calling) is complete. Last milestone: Milestone 5.
+- Phase 6 (agent) is complete. Last milestone: Milestone 6.
 - Works now: a chat page with streamed replies, follow-up questions, and old chats that can be reopened or deleted.
 - The assistant saves lasting facts about the user and uses them in every chat. The user can change a fact or ask to forget it.
 - The user can upload PDFs and ask about them in any chat. Answers name the file and page.
 - The assistant decides by itself when to search the documents, save or list notes, or calculate. The sidebar shows the notes.
+- For a request with several actions, the assistant shows a short plan and follows it.
+- Before saving notes, the assistant shows them and waits until the user approves or rejects. The wait survives a reload and a restart.
 - Tested with the real OpenAI models (`gpt-5.4-mini` and `text-embedding-3-small`).
 
 ## How to run
@@ -35,7 +37,7 @@ docker compose exec app alembic check
 |---|---|
 | `DATABASE_URL` | Plain Postgres URL |
 | `OPENAI_API_KEY` | OpenAI key |
-| `CHAT_MODEL` | Model for replies and for choosing facts |
+| `CHAT_MODEL` | Model for replies, plans and choosing facts |
 | `EMBEDDING_MODEL` | Model that turns chunks and questions into vectors |
 | `USER_ID` | The one fixed user. Saved facts belong to this ID |
 
@@ -52,21 +54,21 @@ A real environment variable wins over `.env`. This starts a second app on port 8
 | `app/models.py` | SQLAlchemy tables |
 | `app/schemas.py` | Pydantic request and response models |
 | `app/api/conversations.py` | Conversation routes, turns "not found" into a 404 |
-| `app/api/chat.py` | Message routes, the `get_graph` dependency, formats events as server-sent events |
+| `app/api/chat.py` | Message and approval routes, turns an approval conflict into a 409, the `get_graph` dependency, formats events as server-sent events |
 | `app/api/documents.py` | Document routes, turns an unusable file into a 400 and an OpenAI failure into a 502 |
 | `app/api/notes.py` | The route that lists notes |
 | `app/services/conversation_service.py` | Conversation logic, also deletes the chat's messages |
-| `app/services/chat_service.py` | Reads the visible messages of an old chat, sets the title, runs the graph and yields reply events |
+| `app/services/chat_service.py` | Reads an old chat and its waiting approval, checks and prepares a message or a decision, runs the graph and yields reply events |
 | `app/services/document_service.py` | Reads, splits, embeds and saves a PDF, and searches the chunks |
 | `app/services/note_service.py` | Saves and lists notes |
 | `app/repositories/conversation_repository.py` | Conversation queries |
 | `app/repositories/document_repository.py` | Document queries and the vector search |
 | `app/repositories/note_repository.py` | Note queries |
-| `app/ai/graph.py` | The models, the state, the four nodes and the graph's edges |
+| `app/ai/graph.py` | The models, the state, the six nodes and the graph's edges |
 | `app/ai/tools.py` | The four tools that the model can call |
-| `app/ai/prompts.py` | System prompt and memory prompt |
+| `app/ai/prompts.py` | System, plan and memory prompts, and the message for a rejected tool call |
 | `frontend/index.html`, `style.css` | The chat page |
-| `frontend/app.js` | Chat list, document list and upload, note list, sending messages, reading the stream |
+| `frontend/app.js` | Chat list, document list and upload, note list, plan and approval card, sending messages and decisions, reading the stream |
 | `samples/company_handbook.pdf` | 3 pages about an invented company, for trying the document search |
 | `alembic/env.py` | Connects Alembic to `Settings` and the models, skips LangGraph's tables |
 | `alembic/versions/` | Migrations, made from the template `alembic/script.py.mako` |
@@ -87,6 +89,8 @@ The documents migration turns on the `vector` extension. Alembic also keeps its 
 
 **Facts are stored by the LangGraph store**, in `store` (plus `store_migrations`), also created by `setup()`. One row is one fact: `prefix` is `memories.<USER_ID>`, `key` is for example `preferred_language`, and `value` is `{"value": "Python"}`.
 
+**A paused chat** is also stored by the checkpointer: the state is in `checkpoints`, and the notes that wait for approval are in `checkpoint_writes`. `graph.aget_state(...).interrupts` returns them. `Command(resume=True)` or `Command(resume=False)` with the same `thread_id` continues the chat.
+
 Short-term memory (the checkpointer) belongs to one chat and is deleted with it. Long-term memory (the store) is used in every chat, until the user asks to forget a fact.
 
 ## API
@@ -96,8 +100,9 @@ Short-term memory (the checkpointer) belongs to one chat and is deleted with it.
 | `POST /conversations` | 201 and the new conversation, titled "New chat" |
 | `GET /conversations` | 200 and all conversations, newest first |
 | `DELETE /conversations/{id}` | 204, also deletes the messages |
-| `GET /conversations/{id}/messages` | 200 and a list of `role` (`user` or `assistant`) and `content`, without tool calls and tool results |
-| `POST /conversations/{id}/messages` | Takes `{"content": "..."}`, streams the reply. 422 if the message is empty or only spaces |
+| `GET /conversations/{id}/messages` | 200 and `{"messages": [...], "approval": {"notes": [...]}}`. A message is `role` (`user` or `assistant`) and `content`, without tool calls and tool results. A note is `title` and `content`. `approval` is `null` when nothing is waiting |
+| `POST /conversations/{id}/messages` | Takes `{"content": "..."}`, streams the reply. 422 if the message is empty or only spaces, 409 if an approval is waiting |
+| `POST /conversations/{id}/approve` | Takes `{"approved": true}` or `{"approved": false}`, streams the rest of the reply. 409 if nothing is waiting |
 | `POST /documents` | Takes one PDF in the form field `file`. 201 and the new document |
 | `GET /documents` | 200 and all documents, newest first |
 | `DELETE /documents/{id}` | 204, also deletes the chunks |
@@ -107,26 +112,30 @@ An upload returns 400 if the file is not a PDF, is damaged or password-protected
 
 An unknown conversation or document returns 404, and an ID that is not a UUID returns 422. A conversation is `id`, `title` and `created_at`.
 
-The reply is a stream of server-sent events:
+Both streaming endpoints send the same server-sent events:
 
 ```
-data: {"type": "token", "text": "..."}       many times
-data: {"type": "done"}                       last, on success
-data: {"type": "error", "message": "..."}    last, on failure
+data: {"type": "plan", "steps": ["..."]}                                 first, only if there is a plan
+data: {"type": "token", "text": "..."}                                   many times
+data: {"type": "approval", "notes": [{"title": "...", "content": "..."}]}  the chat is now paused, "done" follows
+data: {"type": "done"}                                                   last, on success
+data: {"type": "error", "message": "..."}                                last, on failure
 ```
 
 ## Graph
 
 ```
-START → load_memory → chat → save_memory → END
-                      ↓  ↑
-                      tools
+START → load_memory → plan → chat ⇄ tools → save_memory → END
+                              ↓
+                           approval → tools (approved) or chat (rejected)
 ```
 
-- State: `messages` (the full message history, with tool calls and tool results) and `facts` (a dict of key and value).
+- State: `messages` (the full message history, with tool calls and tool results), `facts` (a dict of key and value) and `plan` (a list of steps, often empty).
 - `load_memory`: reads the user's facts from the store into `facts`. It also removes a tool call that has no result just before the new message, which is left when the browser disconnects while a tool runs.
-- `chat`: adds the system prompt with the facts, calls the model with the full history and logs each tool call. After 8 tool rounds for one user message it uses `tool_choice="none"`, so the model must answer.
-- After `chat`: to `tools` if the reply has tool calls, otherwise to `save_memory`.
+- `plan`: gives the model the history and the tool names. It returns 2 to 5 steps if the message needs several actions, otherwise an empty list. An error here is only logged and gives an empty plan.
+- `chat`: adds the system prompt with the facts and the plan, calls the model with the full history and logs each tool call. After 8 tool rounds for one user message it uses `tool_choice="none"`, so the model must answer.
+- After `chat`: to `approval` if any tool call is `add_note`, to `tools` for other tool calls, otherwise to `save_memory`.
+- `approval`: pauses with `interrupt()` and the notes of that reply. One decision covers all of them. Approved: to `tools`. Rejected: adds a result to every tool call in that reply, which says that nothing was saved, and goes back to `chat`.
 - `tools`: a `ToolNode` that runs the tool calls and goes back to `chat`. A failed tool returns an error message to the model.
 - `save_memory`: sends the latest user message and the facts to the model, which returns facts to save and keys to delete. An error here is only logged.
 
@@ -152,12 +161,16 @@ See which tools the model chose: `docker compose logs app | grep "Tool call"`. T
 - **API only on `127.0.0.1`:** there is no login, so other machines on the network cannot reach it.
 - **Health check uses `-h localhost`:** Postgres runs a temporary socket-only server on first start, which must not count as ready.
 - **Graph compiled in the lifespan:** the checkpointer and the store need open database connections, which exist only while the app runs.
-- **404 check and title before streaming:** once the stream starts, the status code cannot change.
+- **404 and 409 checks and title before streaming:** once the stream starts, the status code cannot change.
 - **Service yields plain dicts, the route makes them SSE:** the service then knows nothing about HTTP.
 - **"New chat" button saves nothing:** the page creates the conversation when the first message is sent, so empty chats do not pile up.
 - **All facts go into the prompt:** one user has few facts, so no search is needed to pick the right ones.
 - **`save_memory` runs after `chat`:** the user sees the reply first, and a failed save cannot break it.
-- **Separate model object without streaming for `save_memory`:** streamed structured output prints a warning with the user's facts to the log.
+- **Separate model object without streaming for `plan` and `save_memory`:** streamed structured output prints a warning with the user's data to the log.
+- **A plan of one step counts as no plan:** a list with a single action tells the user nothing new.
+- **Approval is a node, not part of `add_note`:** the tools stay simple, and the rule is visible in the graph.
+- **Rejecting also skips the other tool calls in that reply:** they were never run, and the model can call them again.
+- **The card appears when the stream has ended:** the graph has saved the pause by then, so an early click cannot get a 409.
 - **Search is a tool, not a fixed step:** the model writes its own query, so follow-up questions work, and a question such as "What is Docker?" needs no search.
 - **A new search for each document question:** the prompt asks for it even if an earlier result has the answer, because the documents may have changed.
 - **Only `app` logs INFO:** the tool calls are easy to find, without a line for every OpenAI request.
@@ -174,6 +187,9 @@ See which tools the model chose: `docker compose logs app | grep "Tool call"`. T
 - The checkpointer and the store each use one database connection. If only the database restarts, messages return 500 until `docker compose restart app`.
 - If a reply fails, the user's message stays in the history without an answer, and the model sees it next time.
 - Tool results stay in the chat history and are sent to the model again with every message, so long chats use more tokens.
+- The plan is not shown again after a reload.
+- If the reply fails after an approval, the notes are already saved. The notes list shows them.
+- Two decisions sent at the same moment from two tabs could both be accepted, because the check and the resume are separate steps.
 - If the browser disconnects while `add_note` runs, the note may still be saved, but the chat does not know it. Asking again then saves it twice.
 - A failed tool is reported only to the model, not in the log.
 - Notes cannot be edited or deleted in the app.

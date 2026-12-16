@@ -12,11 +12,14 @@ const sendButton = document.getElementById("send");
 let currentId = null; // null is a new chat, which is created when its first message is sent
 let busy = false;
 
-// While busy, the user cannot send, or use anything in the sidebar.
+// While busy, the user cannot send, or use anything in the sidebar. While an
+// approval is waiting, only this chat is blocked and the sidebar still works.
 function setBusy(value) {
   busy = value;
-  sidebar.disabled = value;
-  sendButton.disabled = value;
+  const waiting = messageList.querySelector(".approval") !== null;
+  sidebar.disabled = busy;
+  input.disabled = waiting;
+  sendButton.disabled = busy || waiting;
 }
 
 async function request(url, options) {
@@ -40,6 +43,38 @@ function addMessage(role, text) {
   messageList.append(element);
   messageList.scrollTop = messageList.scrollHeight;
   return element;
+}
+
+function addApproval(notes) {
+  const card = document.createElement("div");
+  card.className = "approval";
+
+  const heading = document.createElement("h3");
+  heading.textContent = notes.length === 1 ? "Save this note?" : `Save these ${notes.length} notes?`;
+  card.append(heading);
+
+  for (const note of notes) {
+    const title = document.createElement("strong");
+    title.textContent = note.title;
+    const content = document.createElement("p");
+    content.textContent = note.content;
+    card.append(title, content);
+  }
+
+  const approveButton = document.createElement("button");
+  approveButton.textContent = "Approve";
+  approveButton.onclick = () => sendDecision(true);
+  const rejectButton = document.createElement("button");
+  rejectButton.textContent = "Reject";
+  rejectButton.onclick = () => sendDecision(false);
+
+  // Disabling the fieldset disables both buttons.
+  const buttons = document.createElement("fieldset");
+  buttons.append(approveButton, rejectButton);
+  card.append(buttons);
+
+  messageList.append(card);
+  messageList.scrollTop = messageList.scrollHeight;
 }
 
 async function loadConversations() {
@@ -70,6 +105,9 @@ function newChat() {
   currentId = null;
   messageList.replaceChildren();
   conversationList.querySelector(".current")?.classList.remove("current");
+  // The chat that was open may have had a waiting approval.
+  input.disabled = false;
+  sendButton.disabled = busy;
   input.focus();
 }
 
@@ -77,12 +115,13 @@ async function openConversation(id) {
   setBusy(true);
   try {
     const response = await request(`/conversations/${id}/messages`);
-    const messages = await response.json();
+    const chat = await response.json();
     currentId = id;
     messageList.replaceChildren();
-    for (const message of messages) {
+    for (const message of chat.messages) {
       addMessage(message.role, message.content);
     }
+    if (chat.approval !== null) addApproval(chat.approval.notes);
     await loadConversations();
   } catch (error) {
     addMessage("error", error.message);
@@ -178,22 +217,19 @@ async function loadNotes() {
   }
 }
 
-async function sendMessage(content) {
-  setBusy(true);
-  addMessage("user", content);
+// Sends a message or a decision and shows the reply while it arrives.
+async function streamReply(url, body) {
   const reply = addMessage("assistant", "");
+  let approvalNotes = null;
 
   try {
-    if (currentId === null) {
-      const response = await request("/conversations", { method: "POST" });
-      currentId = (await response.json()).id;
-    }
-
-    const response = await request(`/conversations/${currentId}/messages`, {
+    const response = await request(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content }),
+      body: JSON.stringify(body),
     });
+    // The server has accepted the decision, so its card is no longer needed.
+    messageList.querySelector(".approval")?.remove();
     // The server has set the title by now, so the list can show it.
     await loadConversations();
 
@@ -212,27 +248,69 @@ async function sendMessage(content) {
 
       for (const eventText of events) {
         const event = JSON.parse(eventText.slice("data: ".length));
+        // Follow the reply, unless the user has scrolled up to read.
+        const atBottom =
+          messageList.scrollHeight - messageList.scrollTop - messageList.clientHeight < 50;
         if (event.type === "token") {
-          // Follow the reply, unless the user has scrolled up to read.
-          const atBottom =
-            messageList.scrollHeight - messageList.scrollTop - messageList.clientHeight < 50;
           reply.textContent += event.text;
-          if (atBottom) messageList.scrollTop = messageList.scrollHeight;
+        } else if (event.type === "plan") {
+          const plan = document.createElement("ol");
+          plan.className = "plan";
+          for (const step of event.steps) {
+            const item = document.createElement("li");
+            item.textContent = step;
+            plan.append(item);
+          }
+          reply.before(plan);
+        } else if (event.type === "approval") {
+          approvalNotes = event.notes;
         } else if (event.type === "error") {
           throw new Error(event.message);
         } else if (event.type === "done") {
           finished = true;
         }
+        if (atBottom) messageList.scrollTop = messageList.scrollHeight;
       }
     }
     if (!finished) throw new Error("The connection was lost before the reply ended.");
-  } catch (error) {
+  } finally {
+    // Empty after an error, or when the assistant only asked for approval.
     if (reply.textContent === "") reply.remove();
+    // Also after an error, because a note may have been saved before it.
+    await loadNotes().catch((error) => addMessage("error", error.message));
+  }
+  // Only now, because the server accepts a decision after the reply has ended.
+  if (approvalNotes !== null) addApproval(approvalNotes);
+}
+
+async function sendMessage(content) {
+  setBusy(true);
+  addMessage("user", content);
+  try {
+    if (currentId === null) {
+      const response = await request("/conversations", { method: "POST" });
+      currentId = (await response.json()).id;
+    }
+    await streamReply(`/conversations/${currentId}/messages`, { content });
+  } catch (error) {
     addMessage("error", error.message);
   }
-  // Also after an error, because a note may have been saved before it.
-  await loadNotes().catch((error) => addMessage("error", error.message));
   setBusy(false);
+}
+
+async function sendDecision(approved) {
+  const buttons = messageList.querySelector(".approval fieldset");
+  buttons.disabled = true;
+  setBusy(true);
+  try {
+    await streamReply(`/conversations/${currentId}/approve`, { approved });
+  } catch (error) {
+    addMessage("error", error.message);
+    // If the card is still there, the decision did not arrive. Allow another try.
+    buttons.disabled = false;
+  }
+  setBusy(false);
+  input.focus();
 }
 
 document.getElementById("new-chat").onclick = newChat;

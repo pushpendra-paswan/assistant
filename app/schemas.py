@@ -21,6 +21,24 @@ class MessageResponse(BaseModel):
     content: str
 
 
+class ApprovalRequest(BaseModel):
+    approved: bool
+
+
+class ApprovalNote(BaseModel):
+    title: str
+    content: str
+
+
+class ApprovalResponse(BaseModel):
+    notes: list[ApprovalNote]
+
+
+class ChatResponse(BaseModel):
+    messages: list[MessageResponse]
+    approval: ApprovalResponse | None  # None when nothing is waiting
+
+
 class DocumentResponse(BaseModel):
     id: uuid.UUID
     filename: str

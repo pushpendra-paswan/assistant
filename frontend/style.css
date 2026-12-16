@@ -161,6 +161,41 @@ main {
   color: #a11d1d;
 }
 
+.plan {
+  margin: 0;
+  padding-left: 24px;
+  color: #66727e;
+  font-size: 14px;
+}
+
+.approval {
+  align-self: flex-start;
+  max-width: 75%;
+  padding: 10px 14px;
+  border: 1px solid #d9a521;
+  border-radius: 10px;
+  background: #fff9e8;
+  overflow-wrap: anywhere;
+}
+
+.approval h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.approval p {
+  margin: 0 0 12px;
+  white-space: pre-wrap;
+}
+
+.approval fieldset {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 #form {
   display: flex;
   gap: 10px;

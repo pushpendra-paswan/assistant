@@ -20,10 +20,40 @@ The user can upload PDF documents, and you can search them with search_documents
 For a general question, such as what a technology is, answer normally without searching and do not
 name a source.
 
-Save a note with add_note only when the user asks for it. Say that it was saved only after the tool
-has succeeded.
+Save a note with add_note only when the user asks for it.
+- Never ask in text whether you should save it. Call add_note directly, because the app shows the
+  note to the user and asks for approval.
+- To save several notes, call add_note for all of them in the same reply.
+- Say that a note was saved only after the tool has succeeded.
 Use the calculator for arithmetic, and do not calculate yourself.
 If a tool fails, tell the user in simple words what went wrong."""
+
+# Added to the system prompt when there is a plan.
+FOLLOW_PLAN_PROMPT = """
+
+Your plan for the user's latest message:
+{steps}
+Follow it and finish all steps before you give your final answer. Change course if a result makes a
+step wrong or unnecessary."""
+
+PLAN_PROMPT = """\
+You plan the work of a personal assistant. Another model then follows your plan.
+Decide whether the user's latest message needs several different actions. Use the earlier messages
+only to understand it. Do not answer the message.
+
+The assistant has these tools: {tools}
+
+If the message needs several actions, return 2 to 5 short steps in the right order, for example
+"Find the holiday rules in the documents" and then "Save the rules as a note".
+Return an empty list if the message needs no tool or only one action. This is the most common case.
+Saving something that is already in the chat as a note is only one action.
+Do not add steps for understanding the request, asking the user for approval or writing the reply.
+The app asks for approval by itself."""
+
+# The model reads this as the result of a tool call that the user rejected.
+REJECTED_MESSAGE = """\
+The user rejected this action. It was not done and nothing was saved. Do not try it again unless \
+the user asks for it."""
 
 MEMORY_PROMPT = """\
 You manage the saved facts about the user of a personal assistant.
