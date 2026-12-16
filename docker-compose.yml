@@ -28,6 +28,26 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      # The app loads the notes tools from this server when it starts.
+      mcp:
+        condition: service_healthy
+
+  # The notes tools. No published port: the server has no login, so only the
+  # other containers may reach it.
+  mcp:
+    build: .
+    user: "1000:1000"
+    command: python -m mcp_server.server
+    volumes:
+      - .:/code
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('localhost', 9000), 2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    depends_on:
+      db:
+        condition: service_healthy
 
 volumes:
   postgres_data:

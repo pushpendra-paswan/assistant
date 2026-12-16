@@ -4,10 +4,11 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
+from langchain.mcp import MCPAdapter
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.store.postgres.aio import AsyncPostgresStore
 
-from app.ai.graph import builder
+from app.ai.graph import build_graph
 from app.api import chat, conversations, documents, notes
 from app.config import settings
 
@@ -19,6 +20,11 @@ logging.getLogger("app").setLevel(logging.INFO)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async with MCPAdapter(settings.mcp_url) as adapter:
+        mcp_tools = await adapter.list_tools()
+    # The connection is closed here on purpose. Each tool call opens its own, so
+    # the tools work again after the MCP server restarts.
+
     # The app runs inside the "async with", so the checkpointer and the store
     # keep their database connections open until shutdown.
     async with (
@@ -27,7 +33,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     ):
         await checkpointer.setup()
         await store.setup()
-        app.state.graph = builder.compile(checkpointer=checkpointer, store=store)
+        app.state.graph = build_graph(mcp_tools, checkpointer, store)
         yield
 
 

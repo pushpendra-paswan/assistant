@@ -3,8 +3,9 @@ from typing import Literal
 from langchain_core.tools import tool
 
 from app.database import SessionLocal
-from app.services import document_service, note_service
+from app.services import document_service
 
+# The tools that run inside the app. The notes tools run in mcp_server/server.py.
 # The model sees the name, the parameters and the docstring of each tool, and
 # chooses a tool from them. An exception is fine here: ToolNode turns it into an
 # error message for the model.
@@ -34,35 +35,6 @@ async def search_documents(query: str) -> str:
 
 
 @tool
-async def add_note(title: str, content: str) -> str:
-    """Save a note for the user.
-
-    Use this only when the user asks to save, write down or note something.
-    The content must make sense on its own, without the conversation.
-    """
-    async with SessionLocal() as session:
-        note = await note_service.create_note(session, title, content)
-    return f"Saved the note: {note.title}"
-
-
-@tool
-async def list_notes() -> str:
-    """Return the user's 20 newest saved notes, newest first.
-
-    Use this when the user asks which notes they have, or about something they noted.
-    """
-    async with SessionLocal() as session:
-        notes = await note_service.list_notes(session, limit=20)
-    if not notes:
-        return "No notes found."
-
-    note_texts = []
-    for note in notes:
-        note_texts.append(f"{note.title}\n{note.content}")
-    return "\n\n".join(note_texts)
-
-
-@tool
 async def calculator(
     a: float, b: float, operation: Literal["add", "subtract", "multiply", "divide"]
 ) -> float:
@@ -80,4 +52,4 @@ async def calculator(
     return a / b
 
 
-tools = [search_documents, add_note, list_notes, calculator]
+local_tools = [search_documents, calculator]

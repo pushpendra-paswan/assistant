@@ -2,10 +2,14 @@ import logging
 from typing import Literal
 
 from langchain_core.messages import RemoveMessage, SystemMessage, ToolMessage, filter_messages
+from langchain_core.tools import BaseTool
 from langchain_openai import ChatOpenAI
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, MessagesState, StateGraph
+from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode
 from langgraph.runtime import Runtime
+from langgraph.store.base import BaseStore
 from langgraph.types import Command, interrupt
 from pydantic import BaseModel
 
@@ -16,7 +20,7 @@ from app.ai.prompts import (
     REJECTED_MESSAGE,
     SYSTEM_PROMPT,
 )
-from app.ai.tools import tools
+from app.ai.tools import local_tools
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -26,9 +30,6 @@ logger = logging.getLogger(__name__)
 MAX_TOOL_ROUNDS = 8
 
 llm = ChatOpenAI(model=settings.chat_model, api_key=settings.openai_api_key)
-llm_with_tools = llm.bind_tools(tools)
-# "none" means that the model cannot call a tool and has to answer with text.
-llm_must_answer = llm.bind_tools(tools, tool_choice="none")
 
 # Where the user's facts are kept in the store, like a folder path.
 MEMORY_NAMESPACE = ("memories", settings.user_id)
@@ -81,56 +82,6 @@ async def load_memory(state: State, runtime: Runtime) -> dict:
     return {"facts": facts}
 
 
-async def plan(state: State) -> dict:
-    tool_names = []
-    for tool in tools:
-        tool_names.append(tool.name)
-    system_message = SystemMessage(PLAN_PROMPT.format(tools=", ".join(tool_names)))
-
-    try:
-        result = await plan_llm.ainvoke([system_message] + state["messages"])
-        steps = result.steps
-    except Exception:
-        # The assistant can also answer without a plan.
-        logger.exception("Planning failed")
-        steps = []
-
-    # One step is not a plan, even if the model returns it.
-    if len(steps) == 1:
-        steps = []
-    # Always return the plan, also an empty one. Otherwise the plan of the
-    # previous message would stay in the state.
-    return {"plan": steps}
-
-
-async def chat(state: State) -> dict:
-    # Count the tool rounds since the latest user message, from the end backwards.
-    tool_rounds = 0
-    for message in reversed(state["messages"]):
-        if message.type == "human":
-            break
-        if message.type == "ai" and message.tool_calls:
-            tool_rounds += 1
-
-    # The system prompt is added here and not returned, so it is never saved.
-    prompt = SYSTEM_PROMPT.format(facts=state["facts"])
-    if state["plan"]:
-        # Write one numbered line for each step, for example "1. Search the rules".
-        step_lines = []
-        for number, step in enumerate(state["plan"], start=1):
-            step_lines.append(f"{number}. {step}")
-        prompt += FOLLOW_PLAN_PROMPT.format(steps="\n".join(step_lines))
-    messages = [SystemMessage(prompt)] + state["messages"]
-    if tool_rounds < MAX_TOOL_ROUNDS:
-        reply = await llm_with_tools.ainvoke(messages)
-    else:
-        reply = await llm_must_answer.ainvoke(messages)
-
-    for tool_call in reply.tool_calls:
-        logger.info("Tool call: %s %s", tool_call["name"], tool_call["args"])
-    return {"messages": [reply]}
-
-
 def choose_next_node(state: State) -> Literal["approval", "tools", "save_memory"]:
     tool_calls = state["messages"][-1].tool_calls
     if not tool_calls:
@@ -180,21 +131,80 @@ async def save_memory(state: State, runtime: Runtime) -> None:
         logger.exception("Saving memory failed")
 
 
-# main.py compiles this at startup, because the checkpointer and the store need
-# a database connection that does not exist yet when this file is imported.
-builder = StateGraph(State)
-builder.add_node("load_memory", load_memory)
-builder.add_node("plan", plan)
-builder.add_node("chat", chat)
-# No edges from here: the node returns a Command that names the next node.
-builder.add_node("approval", approval)
-# With handle_tool_errors, a failed tool returns an error message to the model
-# instead of stopping the graph.
-builder.add_node("tools", ToolNode(tools, handle_tool_errors=True))
-builder.add_node("save_memory", save_memory)
-builder.add_edge(START, "load_memory")
-builder.add_edge("load_memory", "plan")
-builder.add_edge("plan", "chat")
-builder.add_conditional_edges("chat", choose_next_node)
-builder.add_edge("tools", "chat")
-builder.add_edge("save_memory", END)
+def build_graph(
+    mcp_tools: list[BaseTool], checkpointer: BaseCheckpointSaver, store: BaseStore
+) -> CompiledStateGraph:
+    """Build the graph once at startup, when the tools of the MCP server are known.
+
+    Only the nodes that need the tools, plan and chat, are defined in here.
+    """
+    tools = local_tools + mcp_tools
+    llm_with_tools = llm.bind_tools(tools)
+    # "none" means that the model cannot call a tool and has to answer with text.
+    llm_must_answer = llm.bind_tools(tools, tool_choice="none")
+
+    async def plan(state: State) -> dict:
+        tool_names = []
+        for tool in tools:
+            tool_names.append(tool.name)
+        system_message = SystemMessage(PLAN_PROMPT.format(tools=", ".join(tool_names)))
+
+        try:
+            result = await plan_llm.ainvoke([system_message] + state["messages"])
+            steps = result.steps
+        except Exception:
+            # The assistant can also answer without a plan.
+            logger.exception("Planning failed")
+            steps = []
+
+        # One step is not a plan, even if the model returns it.
+        if len(steps) == 1:
+            steps = []
+        # Always return the plan, also an empty one. Otherwise the plan of the
+        # previous message would stay in the state.
+        return {"plan": steps}
+
+    async def chat(state: State) -> dict:
+        # Count the tool rounds since the latest user message, from the end backwards.
+        tool_rounds = 0
+        for message in reversed(state["messages"]):
+            if message.type == "human":
+                break
+            if message.type == "ai" and message.tool_calls:
+                tool_rounds += 1
+
+        # The system prompt is added here and not returned, so it is never saved.
+        prompt = SYSTEM_PROMPT.format(facts=state["facts"])
+        if state["plan"]:
+            # Write one numbered line for each step, for example "1. Search the rules".
+            step_lines = []
+            for number, step in enumerate(state["plan"], start=1):
+                step_lines.append(f"{number}. {step}")
+            prompt += FOLLOW_PLAN_PROMPT.format(steps="\n".join(step_lines))
+        messages = [SystemMessage(prompt)] + state["messages"]
+        if tool_rounds < MAX_TOOL_ROUNDS:
+            reply = await llm_with_tools.ainvoke(messages)
+        else:
+            reply = await llm_must_answer.ainvoke(messages)
+
+        for tool_call in reply.tool_calls:
+            logger.info("Tool call: %s %s", tool_call["name"], tool_call["args"])
+        return {"messages": [reply]}
+
+    builder = StateGraph(State)
+    builder.add_node("load_memory", load_memory)
+    builder.add_node("plan", plan)
+    builder.add_node("chat", chat)
+    # No edges from here: the node returns a Command that names the next node.
+    builder.add_node("approval", approval)
+    # With handle_tool_errors, a failed tool returns an error message to the model
+    # instead of stopping the graph.
+    builder.add_node("tools", ToolNode(tools, handle_tool_errors=True))
+    builder.add_node("save_memory", save_memory)
+    builder.add_edge(START, "load_memory")
+    builder.add_edge("load_memory", "plan")
+    builder.add_edge("plan", "chat")
+    builder.add_conditional_edges("chat", choose_next_node)
+    builder.add_edge("tools", "chat")
+    builder.add_edge("save_memory", END)
+    return builder.compile(checkpointer=checkpointer, store=store)

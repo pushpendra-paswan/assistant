@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     chat_model: str
     embedding_model: str
     user_id: str
+    mcp_url: str
 
     @property
     def sqlalchemy_url(self) -> str:

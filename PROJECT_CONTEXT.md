@@ -2,12 +2,13 @@
 
 ## Current status
 
-- Phase 6 (agent) is complete. Last milestone: Milestone 6.
+- The project is complete: all 7 phases are built. Last milestone: Milestone 7 (MCP).
 - Works now: a chat page with streamed replies, follow-up questions, and old chats that can be reopened or deleted.
 - The assistant saves lasting facts about the user and uses them in every chat. The user can change a fact or ask to forget it.
 - The user can upload PDFs and ask about them in any chat. Answers name the file and page.
 - The assistant decides by itself when to search the documents, save or list notes, or calculate. The sidebar shows the notes.
 - For a request with several actions, the assistant shows a short plan and follows it.
+- The assistant saves and lists notes through a separate MCP server. If that server is down, the assistant says so and everything else still works.
 - Before saving notes, the assistant shows them and waits until the user approves or rejects. The wait survives a reload and a restart.
 - Tested with the real OpenAI models (`gpt-5.4-mini` and `text-embedding-3-small`).
 
@@ -15,8 +16,9 @@
 
 ```bash
 cp .env.example .env          # first time only, then set OPENAI_API_KEY in .env
-docker compose up --build     # database, migrations, then the app on port 8000
+docker compose up --build     # database, MCP server, migrations, then the app on port 8000
 docker compose restart app    # needed after changing .env
+docker compose restart mcp    # needed after changing mcp_server/ or the note code, no automatic reload
 docker compose down           # stop and keep the data
 docker compose down -v        # stop and delete the data
 ```
@@ -40,6 +42,7 @@ docker compose exec app alembic check
 | `CHAT_MODEL` | Model for replies, plans and choosing facts |
 | `EMBEDDING_MODEL` | Model that turns chunks and questions into vectors |
 | `USER_ID` | The one fixed user. Saved facts belong to this ID |
+| `MCP_URL` | Address of the MCP server inside the Compose network |
 
 A real environment variable wins over `.env`. This starts a second app on port 8001 with its own facts:
 `docker compose run --rm -d -e USER_ID=test -p 8001:8000 app`. Conversations, documents and notes have no user, so both apps show the same ones.
@@ -48,7 +51,7 @@ A real environment variable wins over `.env`. This starts a second app on port 8
 
 | File | What it does |
 |---|---|
-| `app/main.py` | Creates the app, opens the checkpointer and the store and compiles the graph at startup, turns on INFO logs for `app`, registers routers and the frontend |
+| `app/main.py` | Creates the app, loads the MCP tools, opens the checkpointer and the store and builds the graph at startup, turns on INFO logs for `app`, registers routers and the frontend |
 | `app/config.py` | `Settings` class, reads `.env` and builds the SQLAlchemy URL |
 | `app/database.py` | Async engine, `SessionLocal` and the `get_session` dependency |
 | `app/models.py` | SQLAlchemy tables |
@@ -64,15 +67,16 @@ A real environment variable wins over `.env`. This starts a second app on port 8
 | `app/repositories/conversation_repository.py` | Conversation queries |
 | `app/repositories/document_repository.py` | Document queries and the vector search |
 | `app/repositories/note_repository.py` | Note queries |
-| `app/ai/graph.py` | The models, the state, the six nodes and the graph's edges |
-| `app/ai/tools.py` | The four tools that the model can call |
+| `app/ai/graph.py` | The models, the state, the six nodes, and `build_graph`, which joins the tools and connects the nodes |
+| `app/ai/tools.py` | The two tools that run inside the app |
+| `mcp_server/server.py` | The MCP server with the two notes tools, which call `note_service` |
 | `app/ai/prompts.py` | System, plan and memory prompts, and the message for a rejected tool call |
 | `frontend/index.html`, `style.css` | The chat page |
 | `frontend/app.js` | Chat list, document list and upload, note list, plan and approval card, sending messages and decisions, reading the stream |
 | `samples/company_handbook.pdf` | 3 pages about an invented company, for trying the document search |
 | `alembic/env.py` | Connects Alembic to `Settings` and the models, skips LangGraph's tables |
 | `alembic/versions/` | Migrations, made from the template `alembic/script.py.mako` |
-| `docker-compose.yml`, `Dockerfile`, `requirements.txt` | `db` and `app` services, the app image and its pinned libraries |
+| `docker-compose.yml`, `Dockerfile`, `requirements.txt` | `db`, `mcp` and `app` services, the image of `mcp` and `app`, and its pinned libraries |
 
 ## Database
 
@@ -139,12 +143,21 @@ START → load_memory → plan → chat ⇄ tools → save_memory → END
 - `tools`: a `ToolNode` that runs the tool calls and goes back to `chat`. A failed tool returns an error message to the model.
 - `save_memory`: sends the latest user message and the facts to the model, which returns facts to save and keys to delete. An error here is only logged.
 
-| Tool | What it does |
-|---|---|
-| `search_documents(query)` | Returns the closest chunks as text, each with its filename and page |
-| `add_note(title, content)` | Saves a note |
-| `list_notes()` | Returns the 20 newest notes |
-| `calculator(a, b, operation)` | `add`, `subtract`, `multiply` or `divide` |
+| Tool | Runs in | What it does |
+|---|---|---|
+| `search_documents(query)` | app | Returns the closest chunks as text, each with its filename and page |
+| `add_note(title, content)` | MCP server | Saves a note |
+| `list_notes()` | MCP server | Returns the 20 newest notes |
+| `calculator(a, b, operation)` | app | `add`, `subtract`, `multiply` or `divide` |
+
+```
+app (graph) ── search_documents, calculator   local tools
+            └─ add_note, list_notes ── MCP over HTTP ──> mcp:9000/mcp ──> note_service ──> PostgreSQL
+```
+
+- **Loading:** at startup, `main.py` asks the MCP server for its tools with `MCPAdapter` and closes the connection. `build_graph` joins them with the local tools.
+- **Calling:** each call of an MCP tool opens its own connection. If the server cannot be reached, the model gets an error message as the tool result.
+- `GET /notes` uses `note_service` directly. Only the AI uses MCP.
 
 See which tools the model chose: `docker compose logs app | grep "Tool call"`. This prints the inputs too, also the text of a new note.
 
@@ -160,7 +173,11 @@ See which tools the model chose: `docker compose logs app | grep "Tool call"`. T
 - **Database port not published:** only the app needs it. Use `docker compose exec db psql -U postgres -d assistant` to look inside.
 - **API only on `127.0.0.1`:** there is no login, so other machines on the network cannot reach it.
 - **Health check uses `-h localhost`:** Postgres runs a temporary socket-only server on first start, which must not count as ready.
-- **Graph compiled in the lifespan:** the checkpointer and the store need open database connections, which exist only while the app runs.
+- **Graph built in the lifespan:** the checkpointer and the store need open database connections, and the MCP tools are known only after asking the server.
+- **No open MCP connection while the app runs:** with one long connection, the notes tools would stay broken after the MCP server restarts.
+- **`plan` and `chat` inside `build_graph`:** they need the full tool list. The other nodes do not, so they stay outside.
+- **MCP port not published:** the server has no login, so only the other containers should use it.
+- **Exact versions of `langchain[mcp]` and `fastmcp`:** `langchain.mcp` is in beta and may change. It prints a beta warning at startup.
 - **404 and 409 checks and title before streaming:** once the stream starts, the status code cannot change.
 - **Service yields plain dicts, the route makes them SSE:** the service then knows nothing about HTTP.
 - **"New chat" button saves nothing:** the page creates the conversation when the first message is sent, so empty chats do not pile up.
@@ -181,6 +198,10 @@ See which tools the model chose: `docker compose logs app | grep "Tool call"`. T
 
 ## Known issues
 
+- The app must restart to see tools that are added to the MCP server later.
+- The app does not start while the MCP server is down. `docker compose up` waits for it, but an automatic reload after a code change does not.
+- If the MCP server is down, the approval card still appears. The save fails after the user approves, and the assistant says so.
+- On Linux, this machine can still reach port 9000 at the internal IP address of the container, as with every container. The port is not published, so `localhost:9000` does not work.
 - The Send button and the chat list stay disabled for a moment after the reply ends, because `done` is sent when `save_memory` has finished.
 - Each chat's checkpoints keep a copy of the facts loaded at that time. A forgotten fact is no longer used, but the copy stays in the database until that chat is deleted.
 - `save_memory` sees only the latest user message, so "forget that" may not be understood.
