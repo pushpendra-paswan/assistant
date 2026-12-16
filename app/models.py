@@ -38,3 +38,12 @@ class DocumentChunk(Base):
     content: Mapped[str]
     # 1536 is the length of the vectors that text-embedding-3-small returns.
     embedding: Mapped[list[float]] = mapped_column(Vector(1536))
+
+
+class Note(Base):
+    __tablename__ = "notes"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    title: Mapped[str]
+    content: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

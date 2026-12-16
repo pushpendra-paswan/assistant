@@ -3,6 +3,7 @@ const conversationList = document.getElementById("conversations");
 const documentList = document.getElementById("documents");
 const fileInput = document.getElementById("file");
 const uploadButton = document.getElementById("upload");
+const noteList = document.getElementById("notes");
 const messageList = document.getElementById("messages");
 const form = document.getElementById("form");
 const input = document.getElementById("input");
@@ -155,6 +156,28 @@ async function deleteDocument(doc) {
   setBusy(false);
 }
 
+async function loadNotes() {
+  const response = await request("/notes");
+  const notes = await response.json();
+
+  noteList.replaceChildren();
+  for (const note of notes) {
+    const title = document.createElement("summary");
+    title.textContent = note.title;
+
+    const content = document.createElement("p");
+    content.textContent = note.content;
+
+    // <details> shows only its summary until the user clicks it.
+    const details = document.createElement("details");
+    details.append(title, content);
+
+    const item = document.createElement("li");
+    item.append(details);
+    noteList.append(item);
+  }
+}
+
 async function sendMessage(content) {
   setBusy(true);
   addMessage("user", content);
@@ -207,6 +230,8 @@ async function sendMessage(content) {
     if (reply.textContent === "") reply.remove();
     addMessage("error", error.message);
   }
+  // Also after an error, because a note may have been saved before it.
+  await loadNotes().catch((error) => addMessage("error", error.message));
   setBusy(false);
 }
 
@@ -239,3 +264,4 @@ input.onkeydown = (event) => {
 
 loadConversations().catch((error) => addMessage("error", error.message));
 loadDocuments().catch((error) => addMessage("error", error.message));
+loadNotes().catch((error) => addMessage("error", error.message));

@@ -18,13 +18,16 @@ async def get_messages(
     if await conversation_repository.get_by_id(session, conversation_id) is None:
         return None
     state = await graph.aget_state({"configurable": {"thread_id": str(conversation_id)}})
-    # Turn each LangChain message into a plain dict for the page.
+    # Turn each LangChain message into a plain dict for the page. Tool results, and
+    # AI messages that only call a tool, are not part of the visible chat.
     messages = []
     for message in state.values.get("messages", []):
         if message.type == "human":
             role = "user"
-        else:
+        elif message.type == "ai" and message.text:
             role = "assistant"
+        else:
+            continue
         messages.append({"role": role, "content": message.text})
     return messages
 

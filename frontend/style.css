@@ -61,7 +61,8 @@ button:disabled {
   flex: 1;
 }
 
-#documents {
+#documents,
+#notes {
   max-height: 30%;
 }
 
@@ -93,6 +94,22 @@ button:disabled {
 
 #documents .title {
   padding: 8px 14px;
+}
+
+#notes details {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 14px;
+  overflow-wrap: anywhere;
+}
+
+#notes summary {
+  cursor: pointer;
+}
+
+#notes p {
+  margin: 4px 0;
+  white-space: pre-wrap;
 }
 
 /* Chat */

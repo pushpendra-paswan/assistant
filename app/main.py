@@ -1,3 +1,4 @@
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -7,8 +8,13 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.store.postgres.aio import AsyncPostgresStore
 
 from app.ai.graph import builder
-from app.api import chat, conversations, documents
+from app.api import chat, conversations, documents, notes
 from app.config import settings
+
+# Print our own INFO logs, such as the tool calls. Libraries still print only
+# warnings and errors.
+logging.basicConfig()
+logging.getLogger("app").setLevel(logging.INFO)
 
 
 @asynccontextmanager
@@ -29,5 +35,6 @@ app = FastAPI(title="Personal AI Assistant", lifespan=lifespan)
 app.include_router(conversations.router)
 app.include_router(chat.router)
 app.include_router(documents.router)
+app.include_router(notes.router)
 # Last, because "/" matches every path that no router has handled.
 app.mount("/", StaticFiles(directory="frontend", html=True))
