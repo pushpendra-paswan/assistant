@@ -43,6 +43,7 @@ This is a learning project. The code must be easy to read from top to bottom and
 | LLM and embeddings | OpenAI through `langchain-openai` |
 | PDF and chunking | `pypdf`, `langchain-text-splitters` |
 | MCP (Phase 7) | `langchain[mcp]` and FastMCP |
+| Login (Milestone 8) | PyJWT, `pwdlib` with Argon2, `email-validator` |
 | Frontend | One page in plain HTML, CSS and JavaScript |
 | Running it | Docker Compose |
 
@@ -60,10 +61,13 @@ OPENAI_API_KEY=
 CHAT_MODEL=gpt-5.4-mini
 EMBEDDING_MODEL=text-embedding-3-small
 USER_ID=default
+JWT_SECRET_KEY=
+JWT_EXPIRE_MINUTES=60
 ```
 
 - SQLAlchemy needs the prefix `postgresql+psycopg://`, while LangGraph needs `postgresql://`. Store the plain one and build the SQLAlchemy one from it in `config.py`.
-- There is no login. `USER_ID` is one fixed user.
+- Until Milestone 9, long-term memory still uses the one fixed `USER_ID`, whoever is logged in.
+- `JWT_SECRET_KEY` signs the tokens. It is a `SecretStr`, like `OPENAI_API_KEY`.
 
 ## Folder structure
 
@@ -76,9 +80,9 @@ app/
   database.py        engine and session
   models.py          SQLAlchemy tables
   schemas.py         Pydantic request and response models
-  api/               conversations.py, chat.py, documents.py (4), notes.py (5)
-  services/          conversation_service.py, chat_service.py, document_service.py (4), note_service.py (5)
-  repositories/      conversation_repository.py, document_repository.py (4), note_repository.py (5)
+  api/               conversations.py, chat.py, documents.py (4), notes.py (5), auth.py (8)
+  services/          conversation_service.py, chat_service.py, document_service.py (4), note_service.py (5), auth_service.py (8)
+  repositories/      conversation_repository.py, document_repository.py (4), note_repository.py (5), user_repository.py (8)
   ai/
     graph.py         state, nodes, edges and compile
     prompts.py       all prompt text
@@ -91,7 +95,7 @@ docker-compose.yml   Dockerfile   requirements.txt   .env.example
 CLAUDE.md            PROJECT_CONTEXT.md
 ```
 
-Numbers in brackets are the phase that adds the file.
+Numbers in brackets are the phase or milestone that adds the file.
 
 ## Layering
 
@@ -166,6 +170,7 @@ async def chat(state: MessagesState):
 | `documents` | id, filename, created_at | 4 |
 | `document_chunks` | id, document_id, page_number, content, embedding | 4 |
 | `notes` | id, title, content, created_at | 5 |
+| `users` | id (UUID), email (unique, lowercase), password_hash, created_at | 8 |
 
 - Every change to these tables goes through an Alembic migration. Never use `create_all`.
 - **Messages are stored once, by the LangGraph checkpointer.** Do not create a `messages` table. To show an old chat, read the messages from the graph state.
@@ -183,6 +188,9 @@ async def chat(state: MessagesState):
 | `POST`, `GET /documents`, `DELETE /documents/{id}` | Manage PDFs | 4 |
 | `GET /notes` | List saved notes | 5 |
 | `POST /conversations/{id}/approve` | Approve or reject an action, stream the rest | 6 |
+| `POST /auth/register` | Create a user | 8 |
+| `POST /auth/login` | Log in with a form, get a JWT access token | 8 |
+| `GET /auth/me` | The current user | 8 |
 
 ## Phases
 
@@ -236,6 +244,24 @@ The graph does not change. `add_note` and `list_notes` now come from an MCP serv
 - Connect with `MCPAdapter` from `langchain.mcp`. It replaces the older `langchain-mcp-adapters` package. It is in beta, so pin the version and check the docs first.
 - `add_note` must still go through `approval`.
 
+## Production track
+
+The phases are done. The project continues with three milestones, one at a time:
+- **Milestone 8:** users, register, login with JWT, and a valid token required for every endpoint.
+- **Milestone 9:** data per user. Conversations, documents, notes and memory belong to a user.
+- **Milestone 10:** authorization checks. A user can reach only their own data.
+
+### Milestone 8: Login and authentication with JWT
+The graph does not change. Data is still shared by all users.
+- `POST /auth/register` takes `email` and `password` (8 to 128 characters) and returns 201 with `id`, `email` and `created_at`. A duplicate email returns 409. Emails are stored in lowercase.
+- `POST /auth/login` takes `OAuth2PasswordRequestForm` (`username` is the email) and returns `{"access_token": "...", "token_type": "bearer"}`. A wrong email and a wrong password return the same 401.
+- Hash passwords with `PasswordHash.recommended()` from pwdlib (Argon2). For an unknown email, still verify against a dummy hash, so the response time does not reveal which emails exist.
+- The token is signed with HS256 and holds only `sub` (the user ID as text) and `exp`. No email or other personal data.
+- `get_current_user` in `api/auth.py` uses `OAuth2PasswordBearer` and returns the user or raises 401 with `WWW-Authenticate: Bearer`. A missing, expired, damaged or wrongly signed token, or a user that no longer exists, all give 401.
+- Protect the existing routers with their `dependencies` option, not route by route. Do not change their services or queries.
+- `auth_service` does not know about HTTP. It returns `None` or raises its own error, and the route turns that into 401 or 409.
+- The Authorize button in `/docs` must work.
+
 ## Checking the work
 
 - Test AI features with the real OpenAI models from `.env`. Do not use fake models, except to force an error that the real model will not produce.
@@ -250,4 +276,4 @@ The graph does not change. `add_note` and `list_notes` now come from an MCP serv
 
 ## Out of scope
 
-Login, Redis, Celery, microservices (except the Phase 7 MCP server), Kubernetes, deployment, multiple agents, frontend frameworks, and scanned PDFs or tables. Do not add these unless I ask.
+Refresh tokens, logout and token revocation, password reset, email verification, social login, user roles, Redis, Celery, microservices (except the Phase 7 MCP server), Kubernetes, deployment, multiple agents, frontend frameworks, and scanned PDFs or tables. Do not add these unless I ask.

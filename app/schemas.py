@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, EmailStr, Field, StringConstraints
 
 
 class ConversationResponse(BaseModel):
@@ -50,3 +50,20 @@ class NoteResponse(BaseModel):
     title: str
     content: str
     created_at: datetime
+
+
+class RegisterRequest(BaseModel):
+    email: EmailStr
+    # The upper limit stops someone from sending a huge text to the slow hash.
+    password: str = Field(min_length=8, max_length=128)
+
+
+class UserResponse(BaseModel):
+    id: uuid.UUID
+    email: str
+    created_at: datetime
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str

@@ -9,7 +9,7 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.store.postgres.aio import AsyncPostgresStore
 
 from app.ai.graph import build_graph
-from app.api import chat, conversations, documents, notes
+from app.api import auth, chat, conversations, documents, notes
 from app.config import settings
 
 # Print our own INFO logs, such as the tool calls. Libraries still print only
@@ -38,6 +38,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Personal AI Assistant", lifespan=lifespan)
+app.include_router(auth.router)
 app.include_router(conversations.router)
 app.include_router(chat.router)
 app.include_router(documents.router)

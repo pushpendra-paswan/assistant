@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from openai import OpenAIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.auth import get_current_user
 from app.database import get_session
 from app.models import Document
 from app.schemas import DocumentResponse
@@ -12,7 +13,10 @@ from app.services import document_service
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/documents", tags=["documents"])
+# Every route here needs a valid token.
+router = APIRouter(
+    prefix="/documents", tags=["documents"], dependencies=[Depends(get_current_user)]
+)
 
 
 @router.post("", response_model=DocumentResponse, status_code=201)

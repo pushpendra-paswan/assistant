@@ -2,8 +2,10 @@
 
 ## Current status
 
-- The project is complete: all 7 phases are built. Last milestone: Milestone 7 (MCP).
-- Works now: a chat page with streamed replies, follow-up questions, and old chats that can be reopened or deleted.
+- All 7 phases are built. Production track: last milestone completed is Milestone 8 (login with JWT). Next: Milestone 9 (data per user).
+- Users can register and log in, and get a JWT access token. Every other endpoint needs that token. All users still share all data and the same long-term memory.
+- **The chat page cannot log in yet**, so it gets 401 from every endpoint. Use `/docs` or `curl` with a token.
+- Works through the API: a chat with streamed replies, follow-up questions, and old chats that can be reopened or deleted.
 - The assistant saves lasting facts about the user and uses them in every chat. The user can change a fact or ask to forget it.
 - The user can upload PDFs and ask about them in any chat. Answers name the file and page.
 - The assistant decides by itself when to search the documents, save or list notes, or calculate. The sidebar shows the notes.
@@ -25,6 +27,16 @@ docker compose down -v        # stop and delete the data
 
 Chat page: http://localhost:8000. Interactive API docs: http://localhost:8000/docs
 
+Get a token and use it:
+
+```bash
+curl -H 'Content-Type: application/json' -d '{"email":"me@example.com","password":"a-long-password"}' localhost:8000/auth/register
+curl --form-string username=me@example.com --form-string password=a-long-password localhost:8000/auth/login
+curl -H "Authorization: Bearer <access_token>" localhost:8000/auth/me
+```
+
+In `/docs`: register with `POST /auth/register`, then click **Authorize**, enter the email as `username` and the password. Every request from `/docs` then sends the token.
+
 After changing `app/models.py`, with the containers running:
 
 ```bash
@@ -43,6 +55,8 @@ docker compose exec app alembic check
 | `EMBEDDING_MODEL` | Model that turns chunks and questions into vectors |
 | `USER_ID` | The one fixed user. Saved facts belong to this ID |
 | `MCP_URL` | Address of the MCP server inside the Compose network |
+| `JWT_SECRET_KEY` | Signs the tokens. Changing it makes every issued token invalid |
+| `JWT_EXPIRE_MINUTES` | How long a token is valid, 60 by default |
 
 A real environment variable wins over `.env`. This starts a second app on port 8001 with its own facts:
 `docker compose run --rm -d -e USER_ID=test -p 8001:8000 app`. Conversations, documents and notes have no user, so both apps show the same ones.
@@ -56,14 +70,17 @@ A real environment variable wins over `.env`. This starts a second app on port 8
 | `app/database.py` | Async engine, `SessionLocal` and the `get_session` dependency |
 | `app/models.py` | SQLAlchemy tables |
 | `app/schemas.py` | Pydantic request and response models |
+| `app/api/auth.py` | Register, login and me routes, the `OAuth2PasswordBearer` scheme and the `get_current_user` dependency |
 | `app/api/conversations.py` | Conversation routes, turns "not found" into a 404 |
 | `app/api/chat.py` | Message and approval routes, turns an approval conflict into a 409, the `get_graph` dependency, formats events as server-sent events |
 | `app/api/documents.py` | Document routes, turns an unusable file into a 400 and an OpenAI failure into a 502 |
 | `app/api/notes.py` | The route that lists notes |
+| `app/services/auth_service.py` | Hashes and checks passwords, registers users, creates and reads tokens |
 | `app/services/conversation_service.py` | Conversation logic, also deletes the chat's messages |
 | `app/services/chat_service.py` | Reads an old chat and its waiting approval, checks and prepares a message or a decision, runs the graph and yields reply events |
 | `app/services/document_service.py` | Reads, splits, embeds and saves a PDF, and searches the chunks |
 | `app/services/note_service.py` | Saves and lists notes |
+| `app/repositories/user_repository.py` | User queries |
 | `app/repositories/conversation_repository.py` | Conversation queries |
 | `app/repositories/document_repository.py` | Document queries and the vector search |
 | `app/repositories/note_repository.py` | Note queries |
@@ -86,6 +103,7 @@ A real environment variable wins over `.env`. This starts a second app on port 8
 | `documents` | `id` (UUID, primary key), `filename` (text), `created_at` (timestamp with time zone, defaults to now) |
 | `document_chunks` | `id` (UUID, primary key), `document_id` (deleted with its document), `page_number`, `content` (text), `embedding` (`vector(1536)`) |
 | `notes` | `id` (UUID, primary key), `title` (text), `content` (text), `created_at` (timestamp with time zone, defaults to now) |
+| `users` | `id` (UUID, primary key), `email` (text, unique, always lowercase), `password_hash` (text, Argon2), `created_at` (timestamp with time zone, defaults to now) |
 
 The documents migration turns on the `vector` extension. Alembic also keeps its own `alembic_version` table.
 
@@ -101,6 +119,9 @@ Short-term memory (the checkpointer) belongs to one chat and is deleted with it.
 
 | Endpoint | Result |
 |---|---|
+| `POST /auth/register` | Takes `{"email": "...", "password": "..."}` (8 to 128 characters). 201 and the user. 409 if the email exists, in any capitals. 422 for a bad email or password |
+| `POST /auth/login` | Takes a form with `username` (the email) and `password`. 200 and `{"access_token": "...", "token_type": "bearer"}`. 401 "Wrong email or password" for an unknown email and a wrong password alike |
+| `GET /auth/me` | 200 and the current user |
 | `POST /conversations` | 201 and the new conversation, titled "New chat" |
 | `GET /conversations` | 200 and all conversations, newest first |
 | `DELETE /conversations/{id}` | 204, also deletes the messages |
@@ -111,6 +132,10 @@ Short-term memory (the checkpointer) belongs to one chat and is deleted with it.
 | `GET /documents` | 200 and all documents, newest first |
 | `DELETE /documents/{id}` | 204, also deletes the chunks |
 | `GET /notes` | 200 and all notes, newest first, each with `id`, `title`, `content` and `created_at` |
+
+A user is `id`, `email` and `created_at`, never the password hash.
+
+**How a request is authenticated.** Every route except register and login needs the header `Authorization: Bearer <token>`. The conversations, chat, documents and notes routers add `get_current_user` with their `dependencies` option, and `/auth/me` uses it directly. `OAuth2PasswordBearer` reads the header, `auth_service.get_user_from_token` checks the HS256 signature and `exp` and loads the user from `sub`. A missing, expired, damaged or wrongly signed token, or a user that no longer exists, returns 401 with `WWW-Authenticate: Bearer`. The token holds only `sub` (the user ID) and `exp`. The page at `/` and `/docs` are open.
 
 An upload returns 400 if the file is not a PDF, is damaged or password-protected, has no readable text or is over 10 MB, and 502 if OpenAI fails. Nothing is saved then. A document is `id`, `filename` and `created_at`.
 
@@ -171,7 +196,16 @@ See which tools the model chose: `docker compose logs app | grep "Tool call"`. T
 - **`expire_on_commit=False`:** otherwise reading an object after a commit fails with an async session.
 - **Sync Alembic:** psycopg 3 uses the same URL for sync and async, so migrations need no async code.
 - **Database port not published:** only the app needs it. Use `docker compose exec db psql -U postgres -d assistant` to look inside.
-- **API only on `127.0.0.1`:** there is no login, so other machines on the network cannot reach it.
+- **API only on `127.0.0.1`:** all users still share all data, so other machines on the network should not reach it.
+- **Router `dependencies` for the token check:** one line per router, and a new route cannot forget it. The services do not change.
+- **Argon2 through `PasswordHash.recommended()`:** the current recommended password hash, with safe settings chosen by pwdlib.
+- **Dummy hash check for an unknown email:** a login then takes about as long for an unknown email as for a wrong password (both about 0.1 s here).
+- **Same 401 message for wrong email and wrong password:** nobody can learn which emails are registered. Register still returns 409 for a used email, because it has to say why it failed.
+- **Only `sub` and `exp` in the token:** anyone can read a JWT, so it holds no email.
+- **Fixed `algorithms=["HS256"]` when decoding:** a token cannot choose another algorithm or `none`.
+- **Duplicate email found by the unique column:** one check that also covers two registrations at the same moment.
+- **Emails lowercased in the service:** the same rule for register and login.
+- **Password at most 128 characters:** stops very long passwords from making the slow hash slower.
 - **Health check uses `-h localhost`:** Postgres runs a temporary socket-only server on first start, which must not count as ready.
 - **Graph built in the lifespan:** the checkpointer and the store need open database connections, and the MCP tools are known only after asking the server.
 - **No open MCP connection while the app runs:** with one long connection, the notes tools would stay broken after the MCP server restarts.
@@ -198,6 +232,11 @@ See which tools the model chose: `docker compose logs app | grep "Tool call"`. T
 
 ## Known issues
 
+- The chat page does not support login yet, so it shows nothing and every request from it gets 401.
+- A token cannot be revoked before it expires: there is no logout, and a token stays valid up to 60 minutes even if the password changes.
+- All users still share all conversations, documents, notes and long-term memory until Milestone 9.
+- Hashing a password takes about 0.1 s and blocks the server meanwhile, so many logins at once slow down other requests.
+- A stream that has started keeps running even if its token expires during it.
 - The app must restart to see tools that are added to the MCP server later.
 - The app does not start while the MCP server is down. `docker compose up` waits for it, but an automatic reload after a code change does not.
 - If the MCP server is down, the approval card still appears. The save fails after the user approves, and the assistant says so.

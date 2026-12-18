@@ -8,11 +8,17 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.auth import get_current_user
 from app.database import get_session
 from app.schemas import ApprovalRequest, ChatResponse, MessageRequest
 from app.services import chat_service
 
-router = APIRouter(prefix="/conversations/{conversation_id}", tags=["chat"])
+# Every route here needs a valid token.
+router = APIRouter(
+    prefix="/conversations/{conversation_id}",
+    tags=["chat"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 async def get_graph(request: Request) -> CompiledStateGraph:

@@ -4,13 +4,17 @@ from fastapi import APIRouter, Depends, HTTPException
 from langgraph.graph.state import CompiledStateGraph
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.auth import get_current_user
 from app.api.chat import get_graph
 from app.database import get_session
 from app.models import Conversation
 from app.schemas import ConversationResponse
 from app.services import conversation_service
 
-router = APIRouter(prefix="/conversations", tags=["conversations"])
+# Every route here needs a valid token.
+router = APIRouter(
+    prefix="/conversations", tags=["conversations"], dependencies=[Depends(get_current_user)]
+)
 
 
 @router.post("", response_model=ConversationResponse, status_code=201)

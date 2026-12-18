@@ -13,3 +13,6 @@ langchain-text-splitters==1.2.0
 python-multipart==0.0.34
 langchain[mcp]==1.7.0
 fastmcp==4.2.10
+pyjwt==2.15.1
+pwdlib[argon2]==0.4.2
+email-validator==2.4.0
