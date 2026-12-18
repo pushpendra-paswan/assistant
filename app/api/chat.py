@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.auth import get_current_user
 from app.database import get_session
+from app.models import User
 from app.schemas import ApprovalRequest, ChatResponse, MessageRequest
 from app.services import chat_service
 
@@ -26,11 +27,14 @@ async def get_graph(request: Request) -> CompiledStateGraph:
 
 
 async def event_stream(
-    graph: CompiledStateGraph, conversation_id: uuid.UUID, graph_input: dict | Command
+    graph: CompiledStateGraph,
+    conversation_id: uuid.UUID,
+    user_id: uuid.UUID,
+    graph_input: dict | Command,
 ) -> AsyncIterator[str]:
     # "yield" sends each event as soon as it is ready. Collecting them in a list
     # first would show the whole reply only at the end.
-    async for event in chat_service.stream_reply(graph, conversation_id, graph_input):
+    async for event in chat_service.stream_reply(graph, conversation_id, user_id, graph_input):
         # A blank line ends a server-sent event. JSON escapes the line breaks
         # inside the reply, so they cannot end an event too early.
         yield f"data: {json.dumps(event)}\n\n"
@@ -54,6 +58,7 @@ async def send_message(
     message: MessageRequest,
     session: AsyncSession = Depends(get_session),
     graph: CompiledStateGraph = Depends(get_graph),
+    user: User = Depends(get_current_user),
 ) -> StreamingResponse:
     # This runs before the stream starts, while a 404 or 409 is still possible.
     try:
@@ -65,7 +70,8 @@ async def send_message(
     if graph_input is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
     return StreamingResponse(
-        event_stream(graph, conversation_id, graph_input), media_type="text/event-stream"
+        event_stream(graph, conversation_id, user.id, graph_input),
+        media_type="text/event-stream",
     )
 
 
@@ -75,6 +81,7 @@ async def approve(
     decision: ApprovalRequest,
     session: AsyncSession = Depends(get_session),
     graph: CompiledStateGraph = Depends(get_graph),
+    user: User = Depends(get_current_user),
 ) -> StreamingResponse:
     # Before the stream starts, as in send_message.
     try:
@@ -86,5 +93,6 @@ async def approve(
     if graph_input is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
     return StreamingResponse(
-        event_stream(graph, conversation_id, graph_input), media_type="text/event-stream"
+        event_stream(graph, conversation_id, user.id, graph_input),
+        media_type="text/event-stream",
     )

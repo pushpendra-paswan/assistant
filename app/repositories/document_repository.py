@@ -12,8 +12,10 @@ async def add(session: AsyncSession, document: Document) -> Document:
     return document
 
 
-async def list_newest_first(session: AsyncSession) -> list[Document]:
-    result = await session.scalars(select(Document).order_by(Document.created_at.desc()))
+async def list_newest_first(session: AsyncSession, user_id: uuid.UUID) -> list[Document]:
+    result = await session.scalars(
+        select(Document).where(Document.user_id == user_id).order_by(Document.created_at.desc())
+    )
     return list(result)
 
 
@@ -23,11 +25,14 @@ async def delete_by_id(session: AsyncSession, document_id: uuid.UUID) -> bool:
     return result.rowcount > 0
 
 
-async def find_closest_chunks(session: AsyncSession, embedding: list[float]) -> list[dict]:
-    """Return the 5 closest chunks, each with filename, page_number and content."""
+async def find_closest_chunks(
+    session: AsyncSession, user_id: uuid.UUID, embedding: list[float]
+) -> list[dict]:
+    """Return the user's 5 closest chunks, each with filename, page_number and content."""
     result = await session.execute(
         select(Document.filename, DocumentChunk.page_number, DocumentChunk.content)
         .join(Document, Document.id == DocumentChunk.document_id)
+        .where(Document.user_id == user_id)
         .order_by(DocumentChunk.embedding.cosine_distance(embedding))
         .limit(5)
     )

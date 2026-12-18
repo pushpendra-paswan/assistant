@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.auth import get_current_user
 from app.database import get_session
-from app.models import Document
+from app.models import Document, User
 from app.schemas import DocumentResponse
 from app.services import document_service
 
@@ -21,12 +21,14 @@ router = APIRouter(
 
 @router.post("", response_model=DocumentResponse, status_code=201)
 async def upload_document(
-    file: UploadFile, session: AsyncSession = Depends(get_session)
+    file: UploadFile,
+    session: AsyncSession = Depends(get_session),
+    user: User = Depends(get_current_user),
 ) -> Document:
     # One byte over the limit is enough for the service to see that a file is too large.
     data = await file.read(document_service.MAX_FILE_SIZE + 1)
     try:
-        return await document_service.create_document(session, file.filename, data)
+        return await document_service.create_document(session, user.id, file.filename, data)
     except document_service.InvalidFileError as error:
         raise HTTPException(status_code=400, detail=str(error))
     except OpenAIError:
@@ -37,8 +39,10 @@ async def upload_document(
 
 
 @router.get("", response_model=list[DocumentResponse])
-async def list_documents(session: AsyncSession = Depends(get_session)) -> list[Document]:
-    return await document_service.list_documents(session)
+async def list_documents(
+    session: AsyncSession = Depends(get_session), user: User = Depends(get_current_user)
+) -> list[Document]:
+    return await document_service.list_documents(session, user.id)
 
 
 @router.delete("/{document_id}", status_code=204)

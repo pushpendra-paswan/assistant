@@ -9,7 +9,6 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr  # hidden when printed or logged
     chat_model: str
     embedding_model: str
-    user_id: str
     mcp_url: str
     jwt_secret_key: SecretStr  # signs the tokens, hidden like the OpenAI key
     jwt_expire_minutes: int

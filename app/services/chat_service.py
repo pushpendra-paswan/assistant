@@ -7,6 +7,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ai.graph import Context
 from app.repositories import conversation_repository
 
 logger = logging.getLogger(__name__)
@@ -75,13 +76,19 @@ async def prepare_approval(
 
 
 async def stream_reply(
-    graph: CompiledStateGraph, conversation_id: uuid.UUID, graph_input: dict | Command
+    graph: CompiledStateGraph,
+    conversation_id: uuid.UUID,
+    user_id: uuid.UUID,
+    graph_input: dict | Command,
 ) -> AsyncIterator[dict]:
     """Run the graph and yield its events. The last one is always "done" or "error"."""
     try:
         async for mode, data in graph.astream(
             graph_input,
             {"configurable": {"thread_id": str(conversation_id)}},
+            # The checkpoint does not save the context, so it is passed on every
+            # run, also when an approval resumes the graph.
+            context=Context(user_id=user_id),
             stream_mode=["messages", "updates"],
         ):
             if mode == "messages":

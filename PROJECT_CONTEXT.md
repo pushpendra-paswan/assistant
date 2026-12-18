@@ -2,8 +2,9 @@
 
 ## Current status
 
-- All 7 phases are built. Production track: last milestone completed is Milestone 8 (login with JWT). Next: Milestone 9 (data per user).
-- Users can register and log in, and get a JWT access token. Every other endpoint needs that token. All users still share all data and the same long-term memory.
+- All 7 phases are built. Production track: last milestone completed is Milestone 9 (data per user). Next: Milestone 10 (authorization checks).
+- Users can register and log in, and get a JWT access token. Every other endpoint needs that token.
+- Each conversation, document, note and long-term fact belongs to one user. Lists, document search, the notes tools and memory show each user only their own data. Opening, using or deleting one item by its ID is not checked yet (Milestone 10).
 - **The chat page cannot log in yet**, so it gets 401 from every endpoint. Use `/docs` or `curl` with a token.
 - Works through the API: a chat with streamed replies, follow-up questions, and old chats that can be reopened or deleted.
 - The assistant saves lasting facts about the user and uses them in every chat. The user can change a fact or ask to forget it.
@@ -53,13 +54,11 @@ docker compose exec app alembic check
 | `OPENAI_API_KEY` | OpenAI key |
 | `CHAT_MODEL` | Model for replies, plans and choosing facts |
 | `EMBEDDING_MODEL` | Model that turns chunks and questions into vectors |
-| `USER_ID` | The one fixed user. Saved facts belong to this ID |
 | `MCP_URL` | Address of the MCP server inside the Compose network |
 | `JWT_SECRET_KEY` | Signs the tokens. Changing it makes every issued token invalid |
 | `JWT_EXPIRE_MINUTES` | How long a token is valid, 60 by default |
 
-A real environment variable wins over `.env`. This starts a second app on port 8001 with its own facts:
-`docker compose run --rm -d -e USER_ID=test -p 8001:8000 app`. Conversations, documents and notes have no user, so both apps show the same ones.
+A real environment variable wins over `.env`.
 
 ## Files
 
@@ -84,9 +83,9 @@ A real environment variable wins over `.env`. This starts a second app on port 8
 | `app/repositories/conversation_repository.py` | Conversation queries |
 | `app/repositories/document_repository.py` | Document queries and the vector search |
 | `app/repositories/note_repository.py` | Note queries |
-| `app/ai/graph.py` | The models, the state, the six nodes, and `build_graph`, which joins the tools and connects the nodes |
-| `app/ai/tools.py` | The two tools that run inside the app |
-| `mcp_server/server.py` | The MCP server with the two notes tools, which call `note_service` |
+| `app/ai/graph.py` | The models, the state, the `Context` with the user, the six nodes, and `build_graph`, which joins the tools, hides `user_id` from the model and connects the nodes |
+| `app/ai/tools.py` | The two tools that run inside the app. `search_documents` reads the user from its runtime |
+| `mcp_server/server.py` | The MCP server with the two notes tools, which take `user_id` and call `note_service` |
 | `app/ai/prompts.py` | System, plan and memory prompts, and the message for a rejected tool call |
 | `frontend/index.html`, `style.css` | The chat page |
 | `frontend/app.js` | Chat list, document list and upload, note list, plan and approval card, sending messages and decisions, reading the stream |
@@ -99,17 +98,21 @@ A real environment variable wins over `.env`. This starts a second app on port 8
 
 | Table | Columns |
 |---|---|
-| `conversations` | `id` (UUID, primary key), `title` (text), `created_at` (timestamp with time zone, defaults to now) |
-| `documents` | `id` (UUID, primary key), `filename` (text), `created_at` (timestamp with time zone, defaults to now) |
+| `conversations` | `id` (UUID, primary key), `title` (text), `created_at` (timestamp with time zone, defaults to now), `user_id` |
+| `documents` | `id` (UUID, primary key), `filename` (text), `created_at` (timestamp with time zone, defaults to now), `user_id` |
 | `document_chunks` | `id` (UUID, primary key), `document_id` (deleted with its document), `page_number`, `content` (text), `embedding` (`vector(1536)`) |
-| `notes` | `id` (UUID, primary key), `title` (text), `content` (text), `created_at` (timestamp with time zone, defaults to now) |
+| `notes` | `id` (UUID, primary key), `title` (text), `content` (text), `created_at` (timestamp with time zone, defaults to now), `user_id` |
 | `users` | `id` (UUID, primary key), `email` (text, unique, always lowercase), `password_hash` (text, Argon2), `created_at` (timestamp with time zone, defaults to now) |
+
+`user_id` is the owner: a foreign key to `users.id`, not null, with an index. Deleting a user deletes their conversations, documents (with chunks) and notes, but not their checkpoints or facts.
+
+**Existing data** went to the oldest user (by `created_at`) in the migration `8b848817c8ca`, written by hand: add the column as nullable, set it, delete the rows that are still empty (only when there are no users), then make it not null. Its `downgrade()` drops the indexes and columns.
 
 The documents migration turns on the `vector` extension. Alembic also keeps its own `alembic_version` table.
 
 **Messages are stored by the LangGraph checkpointer**, in `checkpoints`, `checkpoint_blobs` and `checkpoint_writes` (plus `checkpoint_migrations`). LangGraph creates these at startup with `setup()`. The `thread_id` in them is the conversation `id`.
 
-**Facts are stored by the LangGraph store**, in `store` (plus `store_migrations`), also created by `setup()`. One row is one fact: `prefix` is `memories.<USER_ID>`, `key` is for example `preferred_language`, and `value` is `{"value": "Python"}`.
+**Facts are stored by the LangGraph store**, in `store` (plus `store_migrations`), also created by `setup()`. One row is one fact: `prefix` is `memories.<user id>`, `key` is for example `preferred_language`, and `value` is `{"value": "Python"}`.
 
 **A paused chat** is also stored by the checkpointer: the state is in `checkpoints`, and the notes that wait for approval are in `checkpoint_writes`. `graph.aget_state(...).interrupts` returns them. `Command(resume=True)` or `Command(resume=False)` with the same `thread_id` continues the chat.
 
@@ -122,20 +125,20 @@ Short-term memory (the checkpointer) belongs to one chat and is deleted with it.
 | `POST /auth/register` | Takes `{"email": "...", "password": "..."}` (8 to 128 characters). 201 and the user. 409 if the email exists, in any capitals. 422 for a bad email or password |
 | `POST /auth/login` | Takes a form with `username` (the email) and `password`. 200 and `{"access_token": "...", "token_type": "bearer"}`. 401 "Wrong email or password" for an unknown email and a wrong password alike |
 | `GET /auth/me` | 200 and the current user |
-| `POST /conversations` | 201 and the new conversation, titled "New chat" |
-| `GET /conversations` | 200 and all conversations, newest first |
+| `POST /conversations` | 201 and the new conversation of the current user, titled "New chat" |
+| `GET /conversations` | 200 and the user's own conversations, newest first |
 | `DELETE /conversations/{id}` | 204, also deletes the messages |
 | `GET /conversations/{id}/messages` | 200 and `{"messages": [...], "approval": {"notes": [...]}}`. A message is `role` (`user` or `assistant`) and `content`, without tool calls and tool results. A note is `title` and `content`. `approval` is `null` when nothing is waiting |
 | `POST /conversations/{id}/messages` | Takes `{"content": "..."}`, streams the reply. 422 if the message is empty or only spaces, 409 if an approval is waiting |
 | `POST /conversations/{id}/approve` | Takes `{"approved": true}` or `{"approved": false}`, streams the rest of the reply. 409 if nothing is waiting |
-| `POST /documents` | Takes one PDF in the form field `file`. 201 and the new document |
-| `GET /documents` | 200 and all documents, newest first |
+| `POST /documents` | Takes one PDF in the form field `file`. 201 and the new document of the current user |
+| `GET /documents` | 200 and the user's own documents, newest first |
 | `DELETE /documents/{id}` | 204, also deletes the chunks |
-| `GET /notes` | 200 and all notes, newest first, each with `id`, `title`, `content` and `created_at` |
+| `GET /notes` | 200 and the user's own notes, newest first, each with `id`, `title`, `content` and `created_at` |
 
 A user is `id`, `email` and `created_at`, never the password hash.
 
-**How a request is authenticated.** Every route except register and login needs the header `Authorization: Bearer <token>`. The conversations, chat, documents and notes routers add `get_current_user` with their `dependencies` option, and `/auth/me` uses it directly. `OAuth2PasswordBearer` reads the header, `auth_service.get_user_from_token` checks the HS256 signature and `exp` and loads the user from `sub`. A missing, expired, damaged or wrongly signed token, or a user that no longer exists, returns 401 with `WWW-Authenticate: Bearer`. The token holds only `sub` (the user ID) and `exp`. The page at `/` and `/docs` are open.
+**How a request is authenticated.** Every route except register and login needs the header `Authorization: Bearer <token>`. The conversations, chat, documents and notes routers add `get_current_user` with their `dependencies` option, and `/auth/me` uses it directly. `OAuth2PasswordBearer` reads the header, `auth_service.get_user_from_token` checks the HS256 signature and `exp` and loads the user from `sub`. A missing, expired, damaged or wrongly signed token, or a user that no longer exists, returns 401 with `WWW-Authenticate: Bearer`. The token holds only `sub` (the user ID) and `exp`. The page at `/` and `/docs` are open. Routes that need the user add `user: User = Depends(get_current_user)` and pass `user.id` to the service. FastAPI runs a dependency once per request, so the router check and the route share the same user.
 
 An upload returns 400 if the file is not a PDF, is damaged or password-protected, has no readable text or is over 10 MB, and 502 if OpenAI fails. Nothing is saved then. A document is `id`, `filename` and `created_at`.
 
@@ -159,20 +162,21 @@ START → load_memory → plan → chat ⇄ tools → save_memory → END
                            approval → tools (approved) or chat (rejected)
 ```
 
+- Context: `Context(user_id=...)`, built with `StateGraph(State, context_schema=Context)`. `chat_service.stream_reply` passes it to `astream` for a new message and for an approval, because the checkpoint does not save it. The model never sees it.
 - State: `messages` (the full message history, with tool calls and tool results), `facts` (a dict of key and value) and `plan` (a list of steps, often empty).
-- `load_memory`: reads the user's facts from the store into `facts`. It also removes a tool call that has no result just before the new message, which is left when the browser disconnects while a tool runs.
+- `load_memory`: reads the user's facts from the namespace `("memories", str(runtime.context.user_id))` into `facts`. It also removes a tool call that has no result just before the new message, which is left when the browser disconnects while a tool runs.
 - `plan`: gives the model the history and the tool names. It returns 2 to 5 steps if the message needs several actions, otherwise an empty list. An error here is only logged and gives an empty plan.
 - `chat`: adds the system prompt with the facts and the plan, calls the model with the full history and logs each tool call. After 8 tool rounds for one user message it uses `tool_choice="none"`, so the model must answer.
 - After `chat`: to `approval` if any tool call is `add_note`, to `tools` for other tool calls, otherwise to `save_memory`.
 - `approval`: pauses with `interrupt()` and the notes of that reply. One decision covers all of them. Approved: to `tools`. Rejected: adds a result to every tool call in that reply, which says that nothing was saved, and goes back to `chat`.
 - `tools`: a `ToolNode` that runs the tool calls and goes back to `chat`. A failed tool returns an error message to the model.
-- `save_memory`: sends the latest user message and the facts to the model, which returns facts to save and keys to delete. An error here is only logged.
+- `save_memory`: same namespace. Sends the latest user message and the facts to the model, which returns facts to save and keys to delete. An error here is only logged.
 
 | Tool | Runs in | What it does |
 |---|---|---|
-| `search_documents(query)` | app | Returns the closest chunks as text, each with its filename and page |
-| `add_note(title, content)` | MCP server | Saves a note |
-| `list_notes()` | MCP server | Returns the 20 newest notes |
+| `search_documents(query)` | app | Returns the user's closest chunks as text, each with its filename and page |
+| `add_note(title, content, user_id)` | MCP server | Saves a note for the user |
+| `list_notes(user_id)` | MCP server | Returns the user's 20 newest notes |
 | `calculator(a, b, operation)` | app | `add`, `subtract`, `multiply` or `divide` |
 
 ```
@@ -184,11 +188,13 @@ app (graph) ── search_documents, calculator   local tools
 - **Calling:** each call of an MCP tool opens its own connection. If the server cannot be reached, the model gets an error message as the tool result.
 - `GET /notes` uses `note_service` directly. Only the AI uses MCP.
 
+**How the user reaches the tools.** `search_documents` has a `runtime: ToolRuntime` parameter. LangGraph fills it in and hides it from the model, and the tool reads `runtime.context.user_id`. The MCP tools take `user_id` as an argument, so `build_graph` binds the model to their definitions (from `convert_to_openai_tool`) with `user_id` removed from `properties` and `required`. `ToolNode` gets the original MCP tools and `awrap_tool_call=add_user_id`, which sets `user_id` from `request.runtime.context` on every MCP tool call with `request.override(...)`. It always overwrites the value, even one the model sent.
+
 See which tools the model chose: `docker compose logs app | grep "Tool call"`. This prints the inputs too, also the text of a new note.
 
 **Upload**, inside the request: read each page with `pypdf` → split each page into chunks of up to 1000 characters with an overlap of 150 → embed all chunks → save the document and its chunks in one transaction.
 
-**Search**: embed the query → get the 5 chunks with the smallest cosine distance, from all documents.
+**Search**: embed the query → get the 5 chunks with the smallest cosine distance, from the user's own documents.
 
 ## Decisions
 
@@ -196,7 +202,12 @@ See which tools the model chose: `docker compose logs app | grep "Tool call"`. T
 - **`expire_on_commit=False`:** otherwise reading an object after a commit fails with an async session.
 - **Sync Alembic:** psycopg 3 uses the same URL for sync and async, so migrations need no async code.
 - **Database port not published:** only the app needs it. Use `docker compose exec db psql -U postgres -d assistant` to look inside.
-- **API only on `127.0.0.1`:** all users still share all data, so other machines on the network should not reach it.
+- **API only on `127.0.0.1`:** until Milestone 10, a known ID still opens another user's data, so other machines on the network should not reach it.
+- **The user in the runtime context, not in the state:** the context is given on every run and never saved, and the model cannot see or change it.
+- **Two ways to pass the user to tools:** a local tool can take `ToolRuntime`, but an MCP tool runs in another process, so the app adds `user_id` to its arguments and hides it from the model.
+- **`user_id` always overwritten in `add_user_id`:** a model that writes a `user_id` (by mistake or after a prompt injection) still cannot reach another user.
+- **`ToolRuntime` without `[Context]` in `search_documents`:** `graph.py` imports `tools.py`, and LangChain resolves the type when the tool is created, so naming `Context` there would be a circular import.
+- **Existing data to the oldest user:** the first account is most likely the person who used the app before there were users.
 - **Router `dependencies` for the token check:** one line per router, and a new route cannot forget it. The services do not change.
 - **Argon2 through `PasswordHash.recommended()`:** the current recommended password hash, with safe settings chosen by pwdlib.
 - **Dummy hash check for an unknown email:** a login then takes about as long for an unknown email as for a wrong password (both about 0.1 s here).
@@ -234,7 +245,11 @@ See which tools the model chose: `docker compose logs app | grep "Tool call"`. T
 
 - The chat page does not support login yet, so it shows nothing and every request from it gets 401.
 - A token cannot be revoked before it expires: there is no logout, and a token stays valid up to 60 minutes even if the password changes.
-- All users still share all conversations, documents, notes and long-term memory until Milestone 9.
+- A user who knows another user's conversation or document ID can still open, use or delete it until Milestone 10. Sending a message to another user's conversation runs with the sender's memory, documents and notes, but adds to that conversation's history.
+- The MCP server trusts the `user_id` it receives from the app. It has no login of its own.
+- Conversations deleted by the migration, which happens only when there are no users, leave their checkpoints behind.
+- Old facts under `("memories", "default")` are no longer used. They are not moved or deleted.
+- Deleting a user deletes their rows, but not their checkpoints or their facts in the store.
 - Hashing a password takes about 0.1 s and blocks the server meanwhile, so many logins at once slow down other requests.
 - A stream that has started keeps running even if its token expires during it.
 - The app must restart to see tools that are added to the MCP server later.

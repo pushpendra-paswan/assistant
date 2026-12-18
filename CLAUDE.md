@@ -60,13 +60,11 @@ DATABASE_URL=postgresql://postgres:postgres@db:5432/assistant
 OPENAI_API_KEY=
 CHAT_MODEL=gpt-5.4-mini
 EMBEDDING_MODEL=text-embedding-3-small
-USER_ID=default
 JWT_SECRET_KEY=
 JWT_EXPIRE_MINUTES=60
 ```
 
 - SQLAlchemy needs the prefix `postgresql+psycopg://`, while LangGraph needs `postgresql://`. Store the plain one and build the SQLAlchemy one from it in `config.py`.
-- Until Milestone 9, long-term memory still uses the one fixed `USER_ID`, whoever is logged in.
 - `JWT_SECRET_KEY` signs the tokens. It is a `SecretStr`, like `OPENAI_API_KEY`.
 
 ## Folder structure
@@ -116,6 +114,7 @@ api  →  services  →  repositories  →  database
 - Routes get their session from a FastAPI dependency. Nodes and tools run inside the graph, so they open their own with `async with SessionLocal() as session:`.
 - The message endpoint only passes a message to the graph and streams the reply. It must not know whether the graph uses RAG, tools or an agent. Adding an AI capability should change `ai/`, not `api/chat.py`.
 - The graph is compiled once at startup and reused.
+- The current user reaches the graph only through LangGraph's runtime context. The model never sees or chooses a user ID.
 
 ## Coding style
 
@@ -166,10 +165,10 @@ async def chat(state: MessagesState):
 
 | Table | Columns | Phase |
 |---|---|---|
-| `conversations` | id (UUID), title, created_at | 1 |
-| `documents` | id, filename, created_at | 4 |
+| `conversations` | id (UUID), title, created_at, user_id (Milestone 9) | 1 |
+| `documents` | id, filename, created_at, user_id (Milestone 9) | 4 |
 | `document_chunks` | id, document_id, page_number, content, embedding | 4 |
-| `notes` | id, title, content, created_at | 5 |
+| `notes` | id, title, content, created_at, user_id (Milestone 9) | 5 |
 | `users` | id (UUID), email (unique, lowercase), password_hash, created_at | 8 |
 
 - Every change to these tables goes through an Alembic migration. Never use `create_all`.
@@ -247,7 +246,7 @@ The graph does not change. `add_note` and `list_notes` now come from an MCP serv
 ## Production track
 
 The phases are done. The project continues with three milestones, one at a time:
-- **Milestone 8:** users, register, login with JWT, and a valid token required for every endpoint.
+- **Milestone 8 (done):** users, register, login with JWT, and a valid token required for every endpoint.
 - **Milestone 9:** data per user. Conversations, documents, notes and memory belong to a user.
 - **Milestone 10:** authorization checks. A user can reach only their own data.
 
@@ -262,13 +261,24 @@ The graph does not change. Data is still shared by all users.
 - `auth_service` does not know about HTTP. It returns `None` or raises its own error, and the route turns that into 401 or 409.
 - The Authorize button in `/docs` must work.
 
+### Milestone 9: Data per user
+Every conversation, document, note and long-term fact belongs to one user. Checks for opening, changing or deleting one item by ID are Milestone 10.
+- `conversations`, `documents` and `notes` get `user_id`: a foreign key to `users.id` with `ondelete="CASCADE"`, `NOT NULL`, and an index. The migration is edited by hand: add the column as nullable, give existing rows to the oldest user by `created_at`, delete the rows that are still empty (only when there are no users), then make it `NOT NULL`.
+- Creating an item takes the user ID. Listing takes the user ID and filters by it. `find_closest_chunks` filters by the document's `user_id`. Get-by-ID and delete-by-ID do not change.
+- Routes that need the user get it with `user: User = Depends(get_current_user)` and pass `user.id` to the services.
+- The graph has a `Context` dataclass with `user_id`, built with `StateGraph(State, context_schema=Context)`. `chat_service.stream_reply` passes `context=Context(...)` for a new message and for an approval, because the context is not saved in the checkpoint.
+- Long-term memory uses the namespace `("memories", str(runtime.context.user_id))`. The `USER_ID` setting is removed. Old facts under `default` are not moved or deleted.
+- `search_documents` reads the user from a `runtime: ToolRuntime[Context]` parameter, which the model does not see.
+- The MCP tools `add_note` and `list_notes` take `user_id: str`. The model is bound to their definitions without `user_id`. `ToolNode` gets an `awrap_tool_call` function that always sets `user_id` from the runtime context, even if the model sent one.
+- The MCP server still has no authentication and trusts the `user_id` from the app. That is Milestone 10.
+
 ## Checking the work
 
 - Test AI features with the real OpenAI models from `.env`. Do not use fake models, except to force an error that the real model will not produce.
 - Keep the cost low: short messages, small files, and only the calls needed to check the milestone. Do not repeat a passed check unless the code behind it changed.
 - Never print, log or change `OPENAI_API_KEY`. If a call fails because of the key or credit, stop and tell me.
 - Model replies vary. Check that the meaning is right, not the exact words.
-- Run checks that save memory with `USER_ID=test`, so they do not touch my own facts.
+- Run checks as test users with emails ending in `@example.com`. Afterwards, delete their conversations through the API, then delete the users, which also deletes their other data, and delete their long-term memory from the store.
 - Delete all test data and temporary scripts afterwards. Never delete my data.
 - Also check the parts without AI: containers, migrations and endpoints.
 - Do not write an automated test suite unless I ask.

@@ -1,5 +1,6 @@
 from typing import Literal
 
+from langchain.tools import ToolRuntime
 from langchain_core.tools import tool
 
 from app.database import SessionLocal
@@ -11,8 +12,11 @@ from app.services import document_service
 # error message for the model.
 
 
+# The runtime parameter is filled in by LangGraph and hidden from the model.
+# runtime.context is the graph's Context. It is not written as ToolRuntime[Context],
+# because graph.py imports this file, and LangChain reads the type when the tool is made.
 @tool
-async def search_documents(query: str) -> str:
+async def search_documents(query: str, runtime: ToolRuntime) -> str:
     """Search the PDF documents that the user uploaded.
 
     Returns the parts that are closest to the query, each with its filename and page.
@@ -22,7 +26,7 @@ async def search_documents(query: str) -> str:
     the conversation.
     """
     async with SessionLocal() as session:
-        chunks = await document_service.search(session, query)
+        chunks = await document_service.search(session, runtime.context.user_id, query)
     if not chunks:
         return "No documents found."
 

@@ -1,13 +1,18 @@
 import logging
+import uuid
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from typing import Literal
 
 from langchain_core.messages import RemoveMessage, SystemMessage, ToolMessage, filter_messages
 from langchain_core.tools import BaseTool
+from langchain_core.utils.function_calling import convert_to_openai_tool
 from langchain_openai import ChatOpenAI
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode
+from langgraph.prebuilt.tool_node import ToolCallRequest
 from langgraph.runtime import Runtime
 from langgraph.store.base import BaseStore
 from langgraph.types import Command, interrupt
@@ -31,8 +36,13 @@ MAX_TOOL_ROUNDS = 8
 
 llm = ChatOpenAI(model=settings.chat_model, api_key=settings.openai_api_key)
 
-# Where the user's facts are kept in the store, like a folder path.
-MEMORY_NAMESPACE = ("memories", settings.user_id)
+
+@dataclass
+class Context:
+    """Given to every run of the graph. It is not saved in the checkpoint, and the
+    model never sees it, so the model cannot choose another user."""
+
+    user_id: uuid.UUID
 
 
 class State(MessagesState):
@@ -65,9 +75,11 @@ plan_llm = structured_llm.with_structured_output(Plan)
 memory_llm = structured_llm.with_structured_output(MemoryChanges)
 
 
-async def load_memory(state: State, runtime: Runtime) -> dict:
+async def load_memory(state: State, runtime: Runtime[Context]) -> dict:
+    # Each user's facts are kept in their own namespace, like a folder path.
+    namespace = ("memories", str(runtime.context.user_id))
     # Without a limit, asearch returns only 10 items.
-    items = await runtime.store.asearch(MEMORY_NAMESPACE, limit=100)
+    items = await runtime.store.asearch(namespace, limit=100)
     # Build one dict with all facts, for example {"preferred_language": "Python"}.
     facts = {}
     for item in items:
@@ -115,16 +127,17 @@ async def approval(state: State) -> Command[Literal["tools", "chat"]]:
     return Command(goto="chat", update={"messages": results})
 
 
-async def save_memory(state: State, runtime: Runtime) -> None:
+async def save_memory(state: State, runtime: Runtime[Context]) -> None:
+    namespace = ("memories", str(runtime.context.user_id))
     latest_user_message = filter_messages(state["messages"], include_types="human")[-1]
     system_message = SystemMessage(MEMORY_PROMPT.format(facts=state["facts"]))
     try:
         changes = await memory_llm.ainvoke([system_message, latest_user_message])
         for key in changes.delete:
-            await runtime.store.adelete(MEMORY_NAMESPACE, key)
+            await runtime.store.adelete(namespace, key)
         # Saving with an existing key replaces the old value.
         for fact in changes.save:
-            await runtime.store.aput(MEMORY_NAMESPACE, fact.key, {"value": fact.value})
+            await runtime.store.aput(namespace, fact.key, {"value": fact.value})
     except Exception:
         # The user already has the reply, so a memory problem must not turn it
         # into an error.
@@ -139,9 +152,52 @@ def build_graph(
     Only the nodes that need the tools, plan and chat, are defined in here.
     """
     tools = local_tools + mcp_tools
-    llm_with_tools = llm.bind_tools(tools)
+
+    # The MCP tools take a user_id, but the model must not see or choose it. So
+    # the model gets their definitions without user_id, and add_user_id below
+    # fills it in.
+    mcp_tool_names = []
+    tool_definitions = list(local_tools)
+    for mcp_tool in mcp_tools:
+        mcp_tool_names.append(mcp_tool.name)
+        definition = convert_to_openai_tool(mcp_tool)
+        parameters = definition["function"]["parameters"]
+
+        properties = {}
+        for name, schema in parameters["properties"].items():
+            if name != "user_id":
+                properties[name] = schema
+        required = []
+        for name in parameters.get("required", []):
+            if name != "user_id":
+                required.append(name)
+
+        # New dicts, so the tool's own schema keeps user_id for ToolNode.
+        model_parameters = dict(parameters)
+        model_parameters["properties"] = properties
+        model_parameters["required"] = required
+        definition["function"] = dict(definition["function"])
+        definition["function"]["parameters"] = model_parameters
+        tool_definitions.append(definition)
+
+    llm_with_tools = llm.bind_tools(tool_definitions)
     # "none" means that the model cannot call a tool and has to answer with text.
-    llm_must_answer = llm.bind_tools(tools, tool_choice="none")
+    llm_must_answer = llm.bind_tools(tool_definitions, tool_choice="none")
+
+    async def add_user_id(
+        request: ToolCallRequest,
+        execute: Callable[[ToolCallRequest], Awaitable[ToolMessage | Command]],
+    ) -> ToolMessage | Command:
+        """Runs around every tool call, and gives each MCP tool the current user."""
+        if request.tool_call["name"] in mcp_tool_names:
+            # Copies, so the tool call in the chat history does not change.
+            args = dict(request.tool_call["args"])
+            # Always overwritten, so a user_id from the model is never used.
+            args["user_id"] = str(request.runtime.context.user_id)
+            tool_call = dict(request.tool_call)
+            tool_call["args"] = args
+            request = request.override(tool_call=tool_call)
+        return await execute(request)
 
     async def plan(state: State) -> dict:
         tool_names = []
@@ -191,15 +247,18 @@ def build_graph(
             logger.info("Tool call: %s %s", tool_call["name"], tool_call["args"])
         return {"messages": [reply]}
 
-    builder = StateGraph(State)
+    builder = StateGraph(State, context_schema=Context)
     builder.add_node("load_memory", load_memory)
     builder.add_node("plan", plan)
     builder.add_node("chat", chat)
     # No edges from here: the node returns a Command that names the next node.
     builder.add_node("approval", approval)
     # With handle_tool_errors, a failed tool returns an error message to the model
-    # instead of stopping the graph.
-    builder.add_node("tools", ToolNode(tools, handle_tool_errors=True))
+    # instead of stopping the graph. ToolNode gets the MCP tools with user_id, so
+    # the arguments from add_user_id are checked against the full definition.
+    builder.add_node(
+        "tools", ToolNode(tools, handle_tool_errors=True, awrap_tool_call=add_user_id)
+    )
     builder.add_node("save_memory", save_memory)
     builder.add_edge(START, "load_memory")
     builder.add_edge("load_memory", "plan")

@@ -20,7 +20,9 @@ class InvalidFileError(Exception):
     """The file cannot be used. The message is written for the user."""
 
 
-async def create_document(session: AsyncSession, filename: str, data: bytes) -> Document:
+async def create_document(
+    session: AsyncSession, user_id: uuid.UUID, filename: str, data: bytes
+) -> Document:
     if len(data) > MAX_FILE_SIZE:
         raise InvalidFileError("The file is larger than 10 MB.")
     # A PDF may have a few other bytes before its header.
@@ -60,13 +62,15 @@ async def create_document(session: AsyncSession, filename: str, data: bytes) -> 
     for chunk, vector in zip(chunks, vectors, strict=True):
         chunk.embedding = vector
 
-    document = await document_repository.add(session, Document(filename=filename, chunks=chunks))
+    document = await document_repository.add(
+        session, Document(filename=filename, user_id=user_id, chunks=chunks)
+    )
     await session.commit()
     return document
 
 
-async def list_documents(session: AsyncSession) -> list[Document]:
-    return await document_repository.list_newest_first(session)
+async def list_documents(session: AsyncSession, user_id: uuid.UUID) -> list[Document]:
+    return await document_repository.list_newest_first(session, user_id)
 
 
 async def delete_document(session: AsyncSession, document_id: uuid.UUID) -> bool:
@@ -76,7 +80,7 @@ async def delete_document(session: AsyncSession, document_id: uuid.UUID) -> bool
     return deleted
 
 
-async def search(session: AsyncSession, question: str) -> list[dict]:
-    """Return the closest chunks, each with filename, page_number and content."""
+async def search(session: AsyncSession, user_id: uuid.UUID, question: str) -> list[dict]:
+    """Return the user's closest chunks, each with filename, page_number and content."""
     embedding = await embeddings.aembed_query(question)
-    return await document_repository.find_closest_chunks(session, embedding)
+    return await document_repository.find_closest_chunks(session, user_id, embedding)

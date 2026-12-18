@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.auth import get_current_user
 from app.api.chat import get_graph
 from app.database import get_session
-from app.models import Conversation
+from app.models import Conversation, User
 from app.schemas import ConversationResponse
 from app.services import conversation_service
 
@@ -18,13 +18,17 @@ router = APIRouter(
 
 
 @router.post("", response_model=ConversationResponse, status_code=201)
-async def create_conversation(session: AsyncSession = Depends(get_session)) -> Conversation:
-    return await conversation_service.create_conversation(session)
+async def create_conversation(
+    session: AsyncSession = Depends(get_session), user: User = Depends(get_current_user)
+) -> Conversation:
+    return await conversation_service.create_conversation(session, user.id)
 
 
 @router.get("", response_model=list[ConversationResponse])
-async def list_conversations(session: AsyncSession = Depends(get_session)) -> list[Conversation]:
-    return await conversation_service.list_conversations(session)
+async def list_conversations(
+    session: AsyncSession = Depends(get_session), user: User = Depends(get_current_user)
+) -> list[Conversation]:
+    return await conversation_service.list_conversations(session, user.id)
 
 
 @router.delete("/{conversation_id}", status_code=204)
