@@ -36,7 +36,10 @@ async def delete_conversation(
     conversation_id: uuid.UUID,
     session: AsyncSession = Depends(get_session),
     graph: CompiledStateGraph = Depends(get_graph),
+    user: User = Depends(get_current_user),
 ) -> None:
-    deleted = await conversation_service.delete_conversation(session, graph, conversation_id)
+    deleted = await conversation_service.delete_conversation(
+        session, graph, conversation_id, user.id
+    )
     if not deleted:
         raise HTTPException(status_code=404, detail="Conversation not found")

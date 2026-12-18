@@ -1,16 +1,32 @@
+import hmac
 import uuid
 
 from fastmcp import FastMCP
+from fastmcp.server.auth import AccessToken, TokenVerifier
 
+from app.config import settings
 from app.database import SessionLocal
 from app.services import note_service
 
-mcp = FastMCP("notes")
+
+class ApiKeyVerifier(TokenVerifier):
+    """Accept only the bearer token that equals MCP_API_KEY, which only the app has."""
+
+    async def verify_token(self, token: str) -> AccessToken | None:
+        # compare_digest takes the same time wherever the first wrong character
+        # is, so the key cannot be guessed one character at a time.
+        if hmac.compare_digest(token.encode(), settings.mcp_api_key.get_secret_value().encode()):
+            return AccessToken(token=token, client_id="app", scopes=[])
+        return None
+
+
+# FastMCP rejects every request without the right key with 401, before a tool runs.
+mcp = FastMCP("notes", auth=ApiKeyVerifier())
 
 # The assistant's model sees the name, the parameters and the docstring of each
 # tool, exactly as if the tool were defined inside the app. The one exception is
 # user_id: the app removes it from what the model sees and fills it in itself.
-# This server trusts that value, so only the app may reach it.
+# This server trusts that value, because only the app has the key.
 
 
 @mcp.tool

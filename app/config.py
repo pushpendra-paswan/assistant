@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     mcp_url: str
     jwt_secret_key: SecretStr  # signs the tokens, hidden like the OpenAI key
     jwt_expire_minutes: int
+    mcp_api_key: SecretStr  # the app sends it, the MCP server checks it
 
     @property
     def sqlalchemy_url(self) -> str:

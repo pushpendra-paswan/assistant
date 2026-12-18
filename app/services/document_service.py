@@ -73,9 +73,11 @@ async def list_documents(session: AsyncSession, user_id: uuid.UUID) -> list[Docu
     return await document_repository.list_newest_first(session, user_id)
 
 
-async def delete_document(session: AsyncSession, document_id: uuid.UUID) -> bool:
-    """Return False if the document does not exist."""
-    deleted = await document_repository.delete_by_id(session, document_id)
+async def delete_document(
+    session: AsyncSession, document_id: uuid.UUID, user_id: uuid.UUID
+) -> bool:
+    """Return False if the user has no such document."""
+    deleted = await document_repository.delete_by_id(session, document_id, user_id)
     await session.commit()
     return deleted
 

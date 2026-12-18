@@ -47,8 +47,10 @@ async def list_documents(
 
 @router.delete("/{document_id}", status_code=204)
 async def delete_document(
-    document_id: uuid.UUID, session: AsyncSession = Depends(get_session)
+    document_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),
+    user: User = Depends(get_current_user),
 ) -> None:
-    deleted = await document_service.delete_document(session, document_id)
+    deleted = await document_service.delete_document(session, document_id, user.id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Document not found")

@@ -19,9 +19,11 @@ async def list_newest_first(session: AsyncSession, user_id: uuid.UUID) -> list[D
     return list(result)
 
 
-async def delete_by_id(session: AsyncSession, document_id: uuid.UUID) -> bool:
+async def delete_by_id(session: AsyncSession, document_id: uuid.UUID, user_id: uuid.UUID) -> bool:
     # The database deletes the chunks too, because of ondelete="CASCADE".
-    result = await session.execute(delete(Document).where(Document.id == document_id))
+    result = await session.execute(
+        delete(Document).where(Document.id == document_id, Document.user_id == user_id)
+    )
     return result.rowcount > 0
 
 

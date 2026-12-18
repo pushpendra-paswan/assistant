@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
+from fastmcp import Client
 from langchain.mcp import MCPAdapter
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.store.postgres.aio import AsyncPostgresStore
@@ -20,7 +21,10 @@ logging.getLogger("app").setLevel(logging.INFO)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    async with MCPAdapter(settings.mcp_url) as adapter:
+    # A string in "auth" is sent as "Authorization: Bearer <key>" with every
+    # request, also by the tools loaded here when they are called later.
+    client = Client(settings.mcp_url, auth=settings.mcp_api_key.get_secret_value())
+    async with MCPAdapter(client) as adapter:
         mcp_tools = await adapter.list_tools()
     # The connection is closed here on purpose. Each tool call opens its own, so
     # the tools work again after the MCP server restarts.

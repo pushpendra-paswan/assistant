@@ -21,8 +21,7 @@ services:
     user: "1000:1000"
     command: sh -c "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
     ports:
-      # Only reachable from this machine. Lists show each user only their own
-      # data, but a known ID still opens another user's chat until Milestone 10.
+      # Only reachable from this machine. There is no deployment yet.
       - "127.0.0.1:8000:8000"
     volumes:
       - .:/code
@@ -33,8 +32,8 @@ services:
       mcp:
         condition: service_healthy
 
-  # The notes tools. No published port: the server has no login, so only the
-  # other containers may reach it.
+  # The notes tools. Every call needs MCP_API_KEY, which only the app has. The
+  # port is not published either, so only the other containers can connect.
   mcp:
     build: .
     user: "1000:1000"

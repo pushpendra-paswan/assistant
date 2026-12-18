@@ -20,12 +20,16 @@ async def list_conversations(session: AsyncSession, user_id: uuid.UUID) -> list[
 
 
 async def delete_conversation(
-    session: AsyncSession, graph: CompiledStateGraph, conversation_id: uuid.UUID
+    session: AsyncSession,
+    graph: CompiledStateGraph,
+    conversation_id: uuid.UUID,
+    user_id: uuid.UUID,
 ) -> bool:
-    """Return False if the conversation does not exist."""
-    deleted = await conversation_repository.delete_by_id(session, conversation_id)
+    """Return False if the user has no such conversation."""
+    deleted = await conversation_repository.delete_by_id(session, conversation_id, user_id)
     await session.commit()
     if deleted:
-        # The messages are in the checkpointer, not in our own tables.
+        # The messages are in the checkpointer, not in our own tables. Only the
+        # owner gets this far, so nobody else can delete them.
         await graph.checkpointer.adelete_thread(str(conversation_id))
     return deleted

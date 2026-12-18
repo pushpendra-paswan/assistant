@@ -45,8 +45,9 @@ async def get_messages(
     conversation_id: uuid.UUID,
     session: AsyncSession = Depends(get_session),
     graph: CompiledStateGraph = Depends(get_graph),
+    user: User = Depends(get_current_user),
 ) -> dict:
-    chat = await chat_service.get_chat(session, graph, conversation_id)
+    chat = await chat_service.get_chat(session, graph, conversation_id, user.id)
     if chat is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
     return chat
@@ -63,7 +64,7 @@ async def send_message(
     # This runs before the stream starts, while a 404 or 409 is still possible.
     try:
         graph_input = await chat_service.prepare_message(
-            session, graph, conversation_id, message.content
+            session, graph, conversation_id, user.id, message.content
         )
     except chat_service.ApprovalError as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
@@ -86,7 +87,7 @@ async def approve(
     # Before the stream starts, as in send_message.
     try:
         graph_input = await chat_service.prepare_approval(
-            session, graph, conversation_id, decision.approved
+            session, graph, conversation_id, user.id, decision.approved
         )
     except chat_service.ApprovalError as error:
         raise HTTPException(status_code=409, detail=str(error)) from error

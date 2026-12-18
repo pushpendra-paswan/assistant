@@ -62,10 +62,12 @@ CHAT_MODEL=gpt-5.4-mini
 EMBEDDING_MODEL=text-embedding-3-small
 JWT_SECRET_KEY=
 JWT_EXPIRE_MINUTES=60
+MCP_API_KEY=
 ```
 
 - SQLAlchemy needs the prefix `postgresql+psycopg://`, while LangGraph needs `postgresql://`. Store the plain one and build the SQLAlchemy one from it in `config.py`.
 - `JWT_SECRET_KEY` signs the tokens. It is a `SecretStr`, like `OPENAI_API_KEY`.
+- `MCP_API_KEY` is the key the app sends to the MCP server. It is a `SecretStr` too.
 
 ## Folder structure
 
@@ -115,6 +117,8 @@ api  →  services  →  repositories  →  database
 - The message endpoint only passes a message to the graph and streams the reply. It must not know whether the graph uses RAG, tools or an agent. Adding an AI capability should change `ai/`, not `api/chat.py`.
 - The graph is compiled once at startup and reused.
 - The current user reaches the graph only through LangGraph's runtime context. The model never sees or chooses a user ID.
+- Every query that reads, changes or deletes one item by ID also filters by `user_id`. Another user's item gives the same 404 as a missing one.
+- The MCP server accepts only calls that carry `MCP_API_KEY`.
 
 ## Coding style
 
@@ -247,7 +251,7 @@ The graph does not change. `add_note` and `list_notes` now come from an MCP serv
 
 The phases are done. The project continues with three milestones, one at a time:
 - **Milestone 8 (done):** users, register, login with JWT, and a valid token required for every endpoint.
-- **Milestone 9:** data per user. Conversations, documents, notes and memory belong to a user.
+- **Milestone 9 (done):** data per user. Conversations, documents, notes and memory belong to a user.
 - **Milestone 10:** authorization checks. A user can reach only their own data.
 
 ### Milestone 8: Login and authentication with JWT
@@ -271,6 +275,17 @@ Every conversation, document, note and long-term fact belongs to one user. Check
 - `search_documents` reads the user from a `runtime: ToolRuntime[Context]` parameter, which the model does not see.
 - The MCP tools `add_note` and `list_notes` take `user_id: str`. The model is bound to their definitions without `user_id`. `ToolNode` gets an `awrap_tool_call` function that always sets `user_id` from the runtime context, even if the model sent one.
 - The MCP server still has no authentication and trusts the `user_id` from the app. That is Milestone 10.
+
+### Milestone 10: Authorization checks
+The graph does not change. A user can reach only their own data, and the MCP server accepts calls only from the app.
+- `conversation_repository.get_by_id` and `delete_by_id`, and `document_repository.delete_by_id`, take `user_id` and filter by the ID and `user_id` in the same query. `get_by_id` uses `select(...).where(...)`, because `session.get` cannot filter by another column. Do not load an item and compare its owner afterwards.
+- `GET` and `POST /conversations/{id}/messages`, `POST /conversations/{id}/approve`, `DELETE /conversations/{id}` and `DELETE /documents/{id}` return 404 for another user's item, with the same message as for a missing one. Use 404, not 403, so nobody can learn which IDs exist.
+- A failed attempt changes nothing: no message, no title, no resumed approval, nothing deleted. `delete_conversation` deletes the checkpoints only if the row was deleted.
+- `get_chat`, `prepare_message`, `prepare_approval`, `delete_conversation` and `delete_document` take `user_id`. Routes get the user with `user: User = Depends(get_current_user)`. `user_repository.get_by_id` does not change.
+- `mcp_server/server.py` has an `ApiKeyVerifier(TokenVerifier)` from `fastmcp.server.auth`. Its `verify_token` compares with `hmac.compare_digest` and returns an `AccessToken` with `client_id="app"` and `scopes=[]`, or `None`. The server is `FastMCP("notes", auth=ApiKeyVerifier())`.
+- `app/main.py` gives `MCPAdapter` a `fastmcp.Client` with the URL and `auth` set to the key, so every tool call sends it as a bearer token.
+- The server still takes `user_id` from the app, and trusts it because the caller proved it is the app.
+- No roles, no sharing between users, no lock for two approvals at the same moment, no frontend changes.
 
 ## Checking the work
 

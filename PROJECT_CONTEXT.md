@@ -2,9 +2,10 @@
 
 ## Current status
 
-- All 7 phases are built. Production track: last milestone completed is Milestone 9 (data per user). Next: Milestone 10 (authorization checks).
+- All 7 phases and the production track are built. Last milestone completed: Milestone 10 (authorization checks).
 - Users can register and log in, and get a JWT access token. Every other endpoint needs that token.
-- Each conversation, document, note and long-term fact belongs to one user. Lists, document search, the notes tools and memory show each user only their own data. Opening, using or deleting one item by its ID is not checked yet (Milestone 10).
+- Each conversation, document, note and long-term fact belongs to one user, and a user can reach only their own. Another user's conversation or document gives the same 404 as one that does not exist.
+- The MCP server accepts calls only with `MCP_API_KEY`, which only the app has.
 - **The chat page cannot log in yet**, so it gets 401 from every endpoint. Use `/docs` or `curl` with a token.
 - Works through the API: a chat with streamed replies, follow-up questions, and old chats that can be reopened or deleted.
 - The assistant saves lasting facts about the user and uses them in every chat. The user can change a fact or ask to forget it.
@@ -18,9 +19,9 @@
 ## How to run
 
 ```bash
-cp .env.example .env          # first time only, then set OPENAI_API_KEY in .env
+cp .env.example .env          # first time only, then set OPENAI_API_KEY, JWT_SECRET_KEY and MCP_API_KEY in .env
 docker compose up --build     # database, MCP server, migrations, then the app on port 8000
-docker compose restart app    # needed after changing .env
+docker compose restart mcp app  # needed after changing .env, both read it
 docker compose restart mcp    # needed after changing mcp_server/ or the note code, no automatic reload
 docker compose down           # stop and keep the data
 docker compose down -v        # stop and delete the data
@@ -57,6 +58,7 @@ docker compose exec app alembic check
 | `MCP_URL` | Address of the MCP server inside the Compose network |
 | `JWT_SECRET_KEY` | Signs the tokens. Changing it makes every issued token invalid |
 | `JWT_EXPIRE_MINUTES` | How long a token is valid, 60 by default |
+| `MCP_API_KEY` | The app sends it to the MCP server as a bearer token, and the server checks it. Make one with `python3 -c 'import secrets; print(secrets.token_urlsafe(32))'` |
 
 A real environment variable wins over `.env`.
 
@@ -64,7 +66,7 @@ A real environment variable wins over `.env`.
 
 | File | What it does |
 |---|---|
-| `app/main.py` | Creates the app, loads the MCP tools, opens the checkpointer and the store and builds the graph at startup, turns on INFO logs for `app`, registers routers and the frontend |
+| `app/main.py` | Creates the app, loads the MCP tools with a `fastmcp.Client` that sends the key, opens the checkpointer and the store and builds the graph at startup, turns on INFO logs for `app`, registers routers and the frontend |
 | `app/config.py` | `Settings` class, reads `.env` and builds the SQLAlchemy URL |
 | `app/database.py` | Async engine, `SessionLocal` and the `get_session` dependency |
 | `app/models.py` | SQLAlchemy tables |
@@ -80,12 +82,12 @@ A real environment variable wins over `.env`.
 | `app/services/document_service.py` | Reads, splits, embeds and saves a PDF, and searches the chunks |
 | `app/services/note_service.py` | Saves and lists notes |
 | `app/repositories/user_repository.py` | User queries |
-| `app/repositories/conversation_repository.py` | Conversation queries |
-| `app/repositories/document_repository.py` | Document queries and the vector search |
+| `app/repositories/conversation_repository.py` | Conversation queries, each one by ID also filtered by the owner |
+| `app/repositories/document_repository.py` | Document queries, delete filtered by the owner, and the vector search |
 | `app/repositories/note_repository.py` | Note queries |
 | `app/ai/graph.py` | The models, the state, the `Context` with the user, the six nodes, and `build_graph`, which joins the tools, hides `user_id` from the model and connects the nodes |
 | `app/ai/tools.py` | The two tools that run inside the app. `search_documents` reads the user from its runtime |
-| `mcp_server/server.py` | The MCP server with the two notes tools, which take `user_id` and call `note_service` |
+| `mcp_server/server.py` | The MCP server: `ApiKeyVerifier` checks the key, and the two notes tools take `user_id` and call `note_service` |
 | `app/ai/prompts.py` | System, plan and memory prompts, and the message for a rejected tool call |
 | `frontend/index.html`, `style.css` | The chat page |
 | `frontend/app.js` | Chat list, document list and upload, note list, plan and approval card, sending messages and decisions, reading the stream |
@@ -144,6 +146,8 @@ An upload returns 400 if the file is not a PDF, is damaged or password-protected
 
 An unknown conversation or document returns 404, and an ID that is not a UUID returns 422. A conversation is `id`, `title` and `created_at`.
 
+**How ownership is checked.** `conversation_repository.get_by_id` and `delete_by_id`, and `document_repository.delete_by_id`, take `user_id` and put it in the same `WHERE` as the ID, so another user's item is simply not found. `get_by_id` is a `select(...).where(...)`, because `session.get` can only use the primary key. The five routes that take an ID (`GET` and `POST .../messages`, `POST .../approve`, `DELETE /conversations/{id}`, `DELETE /documents/{id}`) pass `user.id` through `get_chat`, `prepare_message`, `prepare_approval`, `delete_conversation` and `delete_document`. They return "Conversation not found" or "Document not found" with 404, exactly as for an ID that does not exist. The check runs before anything changes: no title, no message, no resumed approval, and `delete_conversation` deletes the checkpoints only if the row was deleted.
+
 Both streaming endpoints send the same server-sent events:
 
 ```
@@ -184,7 +188,8 @@ app (graph) ── search_documents, calculator   local tools
             └─ add_note, list_notes ── MCP over HTTP ──> mcp:9000/mcp ──> note_service ──> PostgreSQL
 ```
 
-- **Loading:** at startup, `main.py` asks the MCP server for its tools with `MCPAdapter` and closes the connection. `build_graph` joins them with the local tools.
+- **Loading:** at startup, `main.py` asks the MCP server for its tools with `MCPAdapter` and closes the connection. `build_graph` joins them with the local tools. `MCPAdapter` gets a `fastmcp.Client(settings.mcp_url, auth=<key>)`, so every request, also each later tool call, sends `Authorization: Bearer <key>`.
+- **Checking the caller:** the server is `FastMCP("notes", auth=ApiKeyVerifier())`. `ApiKeyVerifier` inherits FastMCP's `TokenVerifier`, and its `verify_token` compares the token with `MCP_API_KEY` using `hmac.compare_digest`. It returns an `AccessToken` with `client_id="app"`, or `None`, and FastMCP answers 401 before any tool runs. The server trusts the `user_id` argument because only the app has the key.
 - **Calling:** each call of an MCP tool opens its own connection. If the server cannot be reached, the model gets an error message as the tool result.
 - `GET /notes` uses `note_service` directly. Only the AI uses MCP.
 
@@ -202,7 +207,11 @@ See which tools the model chose: `docker compose logs app | grep "Tool call"`. T
 - **`expire_on_commit=False`:** otherwise reading an object after a commit fails with an async session.
 - **Sync Alembic:** psycopg 3 uses the same URL for sync and async, so migrations need no async code.
 - **Database port not published:** only the app needs it. Use `docker compose exec db psql -U postgres -d assistant` to look inside.
-- **API only on `127.0.0.1`:** until Milestone 10, a known ID still opens another user's data, so other machines on the network should not reach it.
+- **API only on `127.0.0.1`:** there is no deployment yet, so other machines on the network do not need it.
+- **Owner in the same query as the ID:** a check that is part of the query cannot be forgotten in a later step, and there is no moment where another user's item is loaded.
+- **404, not 403, for another user's item:** a different answer would tell anyone which IDs exist.
+- **One shared key for the MCP server, not the user's JWT:** the server has one client, the app. The app already knows the user, and the key proves the call comes from the app.
+- **`hmac.compare_digest` for the key:** an ordinary `==` can take longer the more characters match, which could help guess the key.
 - **The user in the runtime context, not in the state:** the context is given on every run and never saved, and the model cannot see or change it.
 - **Two ways to pass the user to tools:** a local tool can take `ToolRuntime`, but an MCP tool runs in another process, so the app adds `user_id` to its arguments and hides it from the model.
 - **`user_id` always overwritten in `add_user_id`:** a model that writes a `user_id` (by mistake or after a prompt injection) still cannot reach another user.
@@ -221,7 +230,7 @@ See which tools the model chose: `docker compose logs app | grep "Tool call"`. T
 - **Graph built in the lifespan:** the checkpointer and the store need open database connections, and the MCP tools are known only after asking the server.
 - **No open MCP connection while the app runs:** with one long connection, the notes tools would stay broken after the MCP server restarts.
 - **`plan` and `chat` inside `build_graph`:** they need the full tool list. The other nodes do not, so they stay outside.
-- **MCP port not published:** the server has no login, so only the other containers should use it.
+- **MCP port not published, even with the key:** only the app needs it, so a second barrier costs nothing.
 - **Exact versions of `langchain[mcp]` and `fastmcp`:** `langchain.mcp` is in beta and may change. It prints a beta warning at startup.
 - **404 and 409 checks and title before streaming:** once the stream starts, the status code cannot change.
 - **Service yields plain dicts, the route makes them SSE:** the service then knows nothing about HTTP.
@@ -245,8 +254,8 @@ See which tools the model chose: `docker compose logs app | grep "Tool call"`. T
 
 - The chat page does not support login yet, so it shows nothing and every request from it gets 401.
 - A token cannot be revoked before it expires: there is no logout, and a token stays valid up to 60 minutes even if the password changes.
-- A user who knows another user's conversation or document ID can still open, use or delete it until Milestone 10. Sending a message to another user's conversation runs with the sender's memory, documents and notes, but adds to that conversation's history.
-- The MCP server trusts the `user_id` it receives from the app. It has no login of its own.
+- The MCP server trusts the `user_id` from any caller that has the key. Anyone who has the key can read and add notes for any user.
+- Changing `MCP_API_KEY` needs a restart of both `mcp` and `app`. Until both have the new key, the notes tools fail.
 - Conversations deleted by the migration, which happens only when there are no users, leave their checkpoints behind.
 - Old facts under `("memories", "default")` are no longer used. They are not moved or deleted.
 - Deleting a user deletes their rows, but not their checkpoints or their facts in the store.

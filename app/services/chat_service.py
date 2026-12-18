@@ -18,10 +18,13 @@ class ApprovalError(Exception):
 
 
 async def get_chat(
-    session: AsyncSession, graph: CompiledStateGraph, conversation_id: uuid.UUID
+    session: AsyncSession,
+    graph: CompiledStateGraph,
+    conversation_id: uuid.UUID,
+    user_id: uuid.UUID,
 ) -> dict | None:
-    """Return the messages and the waiting approval, or None if there is no such conversation."""
-    if await conversation_repository.get_by_id(session, conversation_id) is None:
+    """Return the messages and the waiting approval, or None if the user has no such chat."""
+    if await conversation_repository.get_by_id(session, conversation_id, user_id) is None:
         return None
     state = await graph.aget_state({"configurable": {"thread_id": str(conversation_id)}})
     # Turn each LangChain message into a plain dict for the page. Tool results, and
@@ -44,10 +47,14 @@ async def get_chat(
 
 
 async def prepare_message(
-    session: AsyncSession, graph: CompiledStateGraph, conversation_id: uuid.UUID, content: str
+    session: AsyncSession,
+    graph: CompiledStateGraph,
+    conversation_id: uuid.UUID,
+    user_id: uuid.UUID,
+    content: str,
 ) -> dict | None:
-    """Return the graph input for a new message, or None if there is no such conversation."""
-    conversation = await conversation_repository.get_by_id(session, conversation_id)
+    """Return the graph input for a new message, or None if the user has no such conversation."""
+    conversation = await conversation_repository.get_by_id(session, conversation_id, user_id)
     if conversation is None:
         return None
     state = await graph.aget_state({"configurable": {"thread_id": str(conversation_id)}})
@@ -62,10 +69,14 @@ async def prepare_message(
 
 
 async def prepare_approval(
-    session: AsyncSession, graph: CompiledStateGraph, conversation_id: uuid.UUID, approved: bool
+    session: AsyncSession,
+    graph: CompiledStateGraph,
+    conversation_id: uuid.UUID,
+    user_id: uuid.UUID,
+    approved: bool,
 ) -> Command | None:
-    """Return the graph input for a decision, or None if there is no such conversation."""
-    if await conversation_repository.get_by_id(session, conversation_id) is None:
+    """Return the graph input for a decision, or None if the user has no such conversation."""
+    if await conversation_repository.get_by_id(session, conversation_id, user_id) is None:
         return None
     state = await graph.aget_state({"configurable": {"thread_id": str(conversation_id)}})
     if not state.interrupts:
