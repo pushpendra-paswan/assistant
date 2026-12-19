@@ -2,7 +2,7 @@
 
 ## Current status
 
-- All 7 phases and the production track are built. Last milestone completed: Milestone 10 (authorization checks).
+- All 7 phases and the production track are built. Last milestone completed: Milestone 11 (connection pools).
 - Users can register and log in, and get a JWT access token. Every other endpoint needs that token.
 - Each conversation, document, note and long-term fact belongs to one user, and a user can reach only their own. Another user's conversation or document gives the same 404 as one that does not exist.
 - The MCP server accepts calls only with `MCP_API_KEY`, which only the app has.
@@ -14,6 +14,7 @@
 - For a request with several actions, the assistant shows a short plan and follows it.
 - The assistant saves and lists notes through a separate MCP server. If that server is down, the assistant says so and everything else still works.
 - Before saving notes, the assistant shows them and waits until the user approves or rejects. The wait survives a reload and a restart.
+- The app keeps working when the database restarts, without an app restart, and many requests can read chats at the same time.
 - Tested with the real OpenAI models (`gpt-5.4-mini` and `text-embedding-3-small`).
 
 ## How to run
@@ -66,9 +67,9 @@ A real environment variable wins over `.env`.
 
 | File | What it does |
 |---|---|
-| `app/main.py` | Creates the app, loads the MCP tools with a `fastmcp.Client` that sends the key, opens the checkpointer and the store and builds the graph at startup, turns on INFO logs for `app`, registers routers and the frontend |
+| `app/main.py` | Creates the app, loads the MCP tools with a `fastmcp.Client` that sends the key, opens one connection pool for the checkpointer and the store and builds the graph at startup, turns on INFO logs for `app`, registers routers and the frontend |
 | `app/config.py` | `Settings` class, reads `.env` and builds the SQLAlchemy URL |
-| `app/database.py` | Async engine, `SessionLocal` and the `get_session` dependency |
+| `app/database.py` | Async engine with its connection pool settings, `SessionLocal` and the `get_session` dependency. The MCP server uses it too |
 | `app/models.py` | SQLAlchemy tables |
 | `app/schemas.py` | Pydantic request and response models |
 | `app/api/auth.py` | Register, login and me routes, the `OAuth2PasswordBearer` scheme and the `get_current_user` dependency |
@@ -119,6 +120,32 @@ The documents migration turns on the `vector` extension. Alembic also keeps its 
 **A paused chat** is also stored by the checkpointer: the state is in `checkpoints`, and the notes that wait for approval are in `checkpoint_writes`. `graph.aget_state(...).interrupts` returns them. `Command(resume=True)` or `Command(resume=False)` with the same `thread_id` continues the chat.
 
 Short-term memory (the checkpointer) belongs to one chat and is deleted with it. Long-term memory (the store) is used in every chat, until the user asks to forget a fact.
+
+### Connection pools
+
+| Pool | Where | Settings | `application_name` |
+|---|---|---|---|
+| LangGraph (`AsyncConnectionPool` from `psycopg_pool`) | `app/main.py`, opened with `async with` in the lifespan, closed at shutdown. The checkpointer and the store share it | `min_size=1`, `max_size=10`, `check=AsyncConnectionPool.check_connection`, `kwargs`: `autocommit=True`, `prepare_threshold=0`, `row_factory=dict_row` | `assistant-langgraph` |
+| SQLAlchemy | `app/database.py`, used by the app and by the MCP server, each with its own pool | `pool_pre_ping=True`, `pool_size=5`, `max_overflow=10` | `assistant` |
+
+Both pools test a connection before handing it out, so connections broken by a database restart are replaced instead of failing.
+
+**Connection budget**, the most each part can open:
+
+| Part | Most connections |
+|---|---|
+| App, SQLAlchemy | 15 (5 + 10 overflow) |
+| App, LangGraph | 10 |
+| MCP server, SQLAlchemy | 15 (5 + 10 overflow) |
+| **Total** | **40**, of PostgreSQL's default limit of 100 (`max_connections`) |
+
+Alembic adds one short connection when the app starts. Uvicorn runs one worker, so these numbers are for one app process. See the open connections:
+
+```bash
+docker compose exec db psql -U postgres -d assistant -c "SELECT application_name, client_addr, count(*) FROM pg_stat_activity GROUP BY 1, 2;"
+```
+
+The app and the MCP server both show as `assistant`. `client_addr` tells them apart. The rows without a name are Postgres's own background processes.
 
 ## API
 
@@ -227,6 +254,11 @@ See which tools the model chose: `docker compose logs app | grep "Tool call"`. T
 - **Emails lowercased in the service:** the same rule for register and login.
 - **Password at most 128 characters:** stops very long passwords from making the slow hash slower.
 - **Health check uses `-h localhost`:** Postgres runs a temporary socket-only server on first start, which must not count as ready.
+- **One pool for the checkpointer and the store:** a single connection serves one query at a time and stays broken after a database restart. `from_conn_string` opens such a single connection.
+- **Test each connection before use (`check` and `pool_pre_ping`):** one extra round trip per checkout, and in return a database restart costs no failed requests.
+- **`open=False` with `async with`:** opening an async pool in its constructor is deprecated, and `async with` also closes it at shutdown.
+- **Small pools, no PgBouncer:** 40 connections at most is well below 100, and one app process does not need more.
+- **`application_name` on every connection:** `pg_stat_activity` then shows which part opened which connections.
 - **Graph built in the lifespan:** the checkpointer and the store need open database connections, and the MCP tools are known only after asking the server.
 - **No open MCP connection while the app runs:** with one long connection, the notes tools would stay broken after the MCP server restarts.
 - **`plan` and `chat` inside `build_graph`:** they need the full tool list. The other nodes do not, so they stay outside.
@@ -268,7 +300,7 @@ See which tools the model chose: `docker compose logs app | grep "Tool call"`. T
 - The Send button and the chat list stay disabled for a moment after the reply ends, because `done` is sent when `save_memory` has finished.
 - Each chat's checkpoints keep a copy of the facts loaded at that time. A forgotten fact is no longer used, but the copy stays in the database until that chat is deleted.
 - `save_memory` sees only the latest user message, so "forget that" may not be understood.
-- The checkpointer and the store each use one database connection. If only the database restarts, messages return 500 until `docker compose restart app`.
+- A request that is running at the moment the database restarts still fails. Only the requests after it work again.
 - If a reply fails, the user's message stays in the history without an answer, and the model sees it next time.
 - Tool results stay in the chat history and are sent to the model again with every message, so long chats use more tokens.
 - The plan is not shown again after a reload.

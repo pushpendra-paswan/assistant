@@ -44,6 +44,7 @@ This is a learning project. The code must be easy to read from top to bottom and
 | PDF and chunking | `pypdf`, `langchain-text-splitters` |
 | MCP (Phase 7) | `langchain[mcp]` and FastMCP |
 | Login (Milestone 8) | PyJWT, `pwdlib` with Argon2, `email-validator` |
+| Connection pools (Milestone 11) | `psycopg_pool` |
 | Frontend | One page in plain HTML, CSS and JavaScript |
 | Running it | Docker Compose |
 
@@ -119,6 +120,7 @@ api  →  services  →  repositories  →  database
 - The current user reaches the graph only through LangGraph's runtime context. The model never sees or chooses a user ID.
 - Every query that reads, changes or deletes one item by ID also filters by `user_id`. Another user's item gives the same 404 as a missing one.
 - The MCP server accepts only calls that carry `MCP_API_KEY`.
+- The checkpointer and the store share one psycopg connection pool, opened in the lifespan. Never use `from_conn_string`, because it opens a single connection.
 
 ## Coding style
 
@@ -252,7 +254,7 @@ The graph does not change. `add_note` and `list_notes` now come from an MCP serv
 The phases are done. The project continues with three milestones, one at a time:
 - **Milestone 8 (done):** users, register, login with JWT, and a valid token required for every endpoint.
 - **Milestone 9 (done):** data per user. Conversations, documents, notes and memory belong to a user.
-- **Milestone 10:** authorization checks. A user can reach only their own data.
+- **Milestone 10 (done):** authorization checks. A user can reach only their own data.
 
 ### Milestone 8: Login and authentication with JWT
 The graph does not change. Data is still shared by all users.
@@ -286,6 +288,24 @@ The graph does not change. A user can reach only their own data, and the MCP ser
 - `app/main.py` gives `MCPAdapter` a `fastmcp.Client` with the URL and `auth` set to the key, so every tool call sends it as a bearer token.
 - The server still takes `user_id` from the app, and trusts it because the caller proved it is the app.
 - No roles, no sharing between users, no lock for two approvals at the same moment, no frontend changes.
+
+## Production track, part 2
+
+The project continues with three more milestones, one at a time:
+- **Milestone 11:** connection pools for LangGraph and SQLAlchemy.
+- **Milestone 12:** timeouts and retries for OpenAI, the MCP server and the database.
+- **Milestone 13:** rate limiting per user.
+
+### Milestone 11: Connection pools
+The graph, the services, the routes and the MCP tools do not change. The app keeps working when the database restarts, and many requests can use the checkpointer and the store at the same time.
+- Add `psycopg-pool` to `requirements.txt`, pinned to the version LangGraph already installs, because the app now imports it directly.
+- `app/main.py` opens one `AsyncConnectionPool` with `async with` in the lifespan, using the plain `postgresql://` URL, and passes it to both `AsyncPostgresSaver(...)` and `AsyncPostgresStore(...)`. Both `setup()` calls run as before. The pool closes when the `async with` ends.
+- Pool settings, each with a short comment: `min_size=1`, `max_size=10`, `open=False` (the `async with` opens it), and `check=AsyncConnectionPool.check_connection`, so a connection broken by a database restart is tested and replaced before use.
+- Connection `kwargs`: `autocommit=True`, `prepare_threshold=0` and `row_factory=dict_row`, which LangGraph needs (`setup()` creates indexes that cannot run inside a transaction), and `application_name="assistant-langgraph"`.
+- `app/database.py` gives the engine `pool_pre_ping=True`, `pool_size=5`, `max_overflow=10` (the defaults, written out so the budget is visible) and `connect_args={"application_name": "assistant"}`. The MCP server uses the same file, so it gets the same settings.
+- `PROJECT_CONTEXT.md` lists the most connections each part can open (app SQLAlchemy, app LangGraph, MCP server SQLAlchemy), their total, and PostgreSQL's default limit of 100.
+- After `docker compose restart db`, the next requests work without restarting the app. 20 parallel reads of chat history all succeed.
+- No timeouts, retries or rate limiting (Milestones 12 and 13), no PgBouncer and no separate pool service.
 
 ## Checking the work
 
