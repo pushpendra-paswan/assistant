@@ -34,7 +34,26 @@ logger = logging.getLogger(__name__)
 # that calls tools, so this stops a model that never finishes.
 MAX_TOOL_ROUNDS = 8
 
-llm = ChatOpenAI(model=settings.chat_model, api_key=settings.openai_api_key)
+# The longest wait for the next piece of a streamed reply. A normal reply starts
+# within a few seconds, so after 60 s the request is stuck, not slow.
+CHAT_TIMEOUT_SECONDS = 60
+# Plans and memory changes are short answers that arrive in one piece, and 30 s
+# is several times what they normally take.
+STRUCTURED_TIMEOUT_SECONDS = 30
+# A rate limit, a 5xx error or a dropped connection is often gone a few seconds
+# later. Asking the model again changes no data, so it is safe to retry. Two
+# retries keep the longest wait short. The OpenAI library waits a growing time
+# between attempts, with jitter, and follows the Retry-After header.
+OPENAI_MAX_RETRIES = 2
+
+# For a streamed reply, a retry can only happen before the first piece arrives,
+# so the user never sees text twice.
+llm = ChatOpenAI(
+    model=settings.chat_model,
+    api_key=settings.openai_api_key,
+    timeout=CHAT_TIMEOUT_SECONDS,
+    max_retries=OPENAI_MAX_RETRIES,
+)
 
 
 @dataclass
@@ -69,7 +88,11 @@ class MemoryChanges(BaseModel):
 # For structured output. Streaming is off because nobody reads this output as it
 # arrives, and streaming it prints a warning with the user's data to the log.
 structured_llm = ChatOpenAI(
-    model=settings.chat_model, api_key=settings.openai_api_key, disable_streaming=True
+    model=settings.chat_model,
+    api_key=settings.openai_api_key,
+    disable_streaming=True,
+    timeout=STRUCTURED_TIMEOUT_SECONDS,
+    max_retries=OPENAI_MAX_RETRIES,
 )
 plan_llm = structured_llm.with_structured_output(Plan)
 memory_llm = structured_llm.with_structured_output(MemoryChanges)

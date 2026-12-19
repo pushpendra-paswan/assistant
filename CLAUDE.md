@@ -167,6 +167,12 @@ async def chat(state: MessagesState):
     return {"messages": [await llm.ainvoke(messages)]}
 ```
 
+## Timeouts and retries
+
+- Every call to another service has a timeout: OpenAI, the MCP server and the database.
+- Retry only calls that are safe to repeat. Never retry a call that writes data, such as `add_note` or a database write, because a retry could do it twice.
+- Keep every timeout and retry value as a named constant, with a comment saying why it has that value.
+
 ## Database
 
 | Table | Columns | Phase |
@@ -292,7 +298,7 @@ The graph does not change. A user can reach only their own data, and the MCP ser
 ## Production track, part 2
 
 The project continues with three more milestones, one at a time:
-- **Milestone 11:** connection pools for LangGraph and SQLAlchemy.
+- **Milestone 11 (done):** connection pools for LangGraph and SQLAlchemy.
 - **Milestone 12:** timeouts and retries for OpenAI, the MCP server and the database.
 - **Milestone 13:** rate limiting per user.
 
@@ -306,6 +312,18 @@ The graph, the services, the routes and the MCP tools do not change. The app kee
 - `PROJECT_CONTEXT.md` lists the most connections each part can open (app SQLAlchemy, app LangGraph, MCP server SQLAlchemy), their total, and PostgreSQL's default limit of 100.
 - After `docker compose restart db`, the next requests work without restarting the app. 20 parallel reads of chat history all succeed.
 - No timeouts, retries or rate limiting (Milestones 12 and 13), no PgBouncer and no separate pool service.
+
+### Milestone 12: Timeouts and retries
+The graph's nodes and edges, the routes and the API do not change. No request can hang: a slow or failing service gives a clear error within a known time, and short outages that are safe to retry are retried by themselves.
+- OpenAI: the chat model gets `timeout=60` and `max_retries=2`, the structured model for planning and memory and the embeddings get `timeout=30` and `max_retries=2`. The OpenAI library retries by itself (growing wait with jitter, follows `Retry-After`). No own retry loop and no retry library. `app/main.py` sets the `openai._base_client` logger to INFO, so each retry shows in the log.
+- For a streamed reply the timeout applies to each wait for the next piece. A retry happens only before the first token, so the user never sees text twice.
+- `chat_service.stream_reply` wraps the `astream` loop in `asyncio.timeout(REPLY_TIMEOUT_SECONDS)` (180, enough for 8 tool rounds of normal calls). `TimeoutError` is caught before `except Exception`, logged with the conversation ID, and gives the `error` event "The reply took too long. Please try again."
+- MCP: the `fastmcp.Client` gets `timeout=10`. A timed-out tool call becomes an error message for the model, so the chat continues. MCP tool calls are not retried, because `add_note` writes data.
+- At startup the app tries `list_tools` up to 10 times, 2 seconds apart, and logs a warning for each failed attempt. After the last one it raises the error, so the app does not start without its tools.
+- SQLAlchemy (`app/database.py`): `pool_timeout=10`, and `connect_args` gets `connect_timeout=5` and `options="-c statement_timeout=10000"`. The LangGraph pool gets `timeout=10` and the same `connect_timeout` and `options` in `kwargs`.
+- Database queries are not retried. The connection check from Milestone 11 already replaces broken connections. Alembic uses its own engine, so migrations have no statement timeout.
+- `PROJECT_CONTEXT.md` has a table of every timeout and retry with its value and reason.
+- No retry library, no circuit breaker, no retries for anything that writes data, no rate limiting (Milestone 13).
 
 ## Checking the work
 

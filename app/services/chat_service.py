@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import uuid
 from collections.abc import AsyncIterator
@@ -11,6 +12,12 @@ from app.ai.graph import Context
 from app.repositories import conversation_repository
 
 logger = logging.getLogger(__name__)
+
+# The longest a whole reply may take, with all its model and tool calls. A normal
+# model call takes a few seconds and a tool call less than one, so even the 8 tool
+# rounds the graph allows fit well inside 3 minutes. Each single call has its own,
+# shorter timeout too.
+REPLY_TIMEOUT_SECONDS = 180
 
 
 class ApprovalError(Exception):
@@ -94,25 +101,33 @@ async def stream_reply(
 ) -> AsyncIterator[dict]:
     """Run the graph and yield its events. The last one is always "done" or "error"."""
     try:
-        async for mode, data in graph.astream(
-            graph_input,
-            {"configurable": {"thread_id": str(conversation_id)}},
-            # The checkpoint does not save the context, so it is passed on every
-            # run, also when an approval resumes the graph.
-            context=Context(user_id=user_id),
-            stream_mode=["messages", "updates"],
-        ):
-            if mode == "messages":
-                # A piece of text from a model, and where it comes from.
-                chunk, metadata = data
-                if metadata["langgraph_node"] == "chat" and chunk.text:
-                    yield {"type": "token", "text": chunk.text}
-            # An update is what a node returned, for example {"plan": {"plan": [...]}}.
-            elif "plan" in data and data["plan"]["plan"]:
-                yield {"type": "plan", "steps": data["plan"]["plan"]}
-            elif "__interrupt__" in data:
-                yield {"type": "approval", "notes": data["__interrupt__"][0].value["notes"]}
+        # Stops the graph when the whole reply takes too long, wherever it is.
+        async with asyncio.timeout(REPLY_TIMEOUT_SECONDS):
+            async for mode, data in graph.astream(
+                graph_input,
+                {"configurable": {"thread_id": str(conversation_id)}},
+                # The checkpoint does not save the context, so it is passed on every
+                # run, also when an approval resumes the graph.
+                context=Context(user_id=user_id),
+                stream_mode=["messages", "updates"],
+            ):
+                if mode == "messages":
+                    # A piece of text from a model, and where it comes from.
+                    chunk, metadata = data
+                    if metadata["langgraph_node"] == "chat" and chunk.text:
+                        yield {"type": "token", "text": chunk.text}
+                # An update is what a node returned, for example {"plan": {"plan": [...]}}.
+                elif "plan" in data and data["plan"]["plan"]:
+                    yield {"type": "plan", "steps": data["plan"]["plan"]}
+                elif "__interrupt__" in data:
+                    yield {"type": "approval", "notes": data["__interrupt__"][0].value["notes"]}
         yield {"type": "done"}
+    # Before "except Exception", which would also catch it.
+    except TimeoutError:
+        logger.error(
+            "Reply took longer than %s s in conversation %s", REPLY_TIMEOUT_SECONDS, conversation_id
+        )
+        yield {"type": "error", "message": "The reply took too long. Please try again."}
     except Exception:
         # The response has already started, so the status code cannot change.
         # The details go to the log and the browser gets a simple message.

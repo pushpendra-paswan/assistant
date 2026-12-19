@@ -2,7 +2,7 @@
 
 ## Current status
 
-- All 7 phases and the production track are built. Last milestone completed: Milestone 11 (connection pools).
+- All 7 phases and the production track are built. Last milestone completed: Milestone 12 (timeouts and retries).
 - Users can register and log in, and get a JWT access token. Every other endpoint needs that token.
 - Each conversation, document, note and long-term fact belongs to one user, and a user can reach only their own. Another user's conversation or document gives the same 404 as one that does not exist.
 - The MCP server accepts calls only with `MCP_API_KEY`, which only the app has.
@@ -15,6 +15,8 @@
 - The assistant saves and lists notes through a separate MCP server. If that server is down, the assistant says so and everything else still works.
 - Before saving notes, the assistant shows them and waits until the user approves or rejects. The wait survives a reload and a restart.
 - The app keeps working when the database restarts, without an app restart, and many requests can read chats at the same time.
+- No request can hang: every call to OpenAI, the MCP server and the database has a timeout, a whole reply stops after 3 minutes, and OpenAI calls are retried twice after a rate limit, a 5xx error or a dropped connection.
+- At startup the app waits up to about 20 seconds for the MCP server.
 - Tested with the real OpenAI models (`gpt-5.4-mini` and `text-embedding-3-small`).
 
 ## How to run
@@ -67,9 +69,9 @@ A real environment variable wins over `.env`.
 
 | File | What it does |
 |---|---|
-| `app/main.py` | Creates the app, loads the MCP tools with a `fastmcp.Client` that sends the key, opens one connection pool for the checkpointer and the store and builds the graph at startup, turns on INFO logs for `app`, registers routers and the frontend |
+| `app/main.py` | Creates the app, loads the MCP tools with a `fastmcp.Client` that sends the key and has a timeout (retried at startup), opens one connection pool for the checkpointer and the store and builds the graph at startup, turns on INFO logs for `app` and for OpenAI's retries, registers routers and the frontend |
 | `app/config.py` | `Settings` class, reads `.env` and builds the SQLAlchemy URL |
-| `app/database.py` | Async engine with its connection pool settings, `SessionLocal` and the `get_session` dependency. The MCP server uses it too |
+| `app/database.py` | Async engine with its connection pool settings and the database timeouts, `SessionLocal` and the `get_session` dependency. The MCP server uses it too |
 | `app/models.py` | SQLAlchemy tables |
 | `app/schemas.py` | Pydantic request and response models |
 | `app/api/auth.py` | Register, login and me routes, the `OAuth2PasswordBearer` scheme and the `get_current_user` dependency |
@@ -79,7 +81,7 @@ A real environment variable wins over `.env`.
 | `app/api/notes.py` | The route that lists notes |
 | `app/services/auth_service.py` | Hashes and checks passwords, registers users, creates and reads tokens |
 | `app/services/conversation_service.py` | Conversation logic, also deletes the chat's messages |
-| `app/services/chat_service.py` | Reads an old chat and its waiting approval, checks and prepares a message or a decision, runs the graph and yields reply events |
+| `app/services/chat_service.py` | Reads an old chat and its waiting approval, checks and prepares a message or a decision, runs the graph with a 3-minute limit and yields reply events |
 | `app/services/document_service.py` | Reads, splits, embeds and saves a PDF, and searches the chunks |
 | `app/services/note_service.py` | Saves and lists notes |
 | `app/repositories/user_repository.py` | User queries |
@@ -146,6 +148,27 @@ docker compose exec db psql -U postgres -d assistant -c "SELECT application_name
 ```
 
 The app and the MCP server both show as `assistant`. `client_addr` tells them apart. The rows without a name are Postgres's own background processes.
+
+## Timeouts and retries
+
+| What | Where | Value | Why |
+|---|---|---|---|
+| Chat model, wait for the next piece of the reply | `CHAT_TIMEOUT_SECONDS`, `app/ai/graph.py` | 60 s | A reply starts within seconds, so 60 s means stuck, not slow |
+| Plan and memory model, whole answer | `STRUCTURED_TIMEOUT_SECONDS`, `app/ai/graph.py` | 30 s | Short answers in one piece, several times their normal time |
+| Embeddings, each request | `EMBEDDING_TIMEOUT_SECONDS`, `app/services/document_service.py` | 30 s | Each request normally takes about a second |
+| OpenAI retries (chat, plan, memory) | `OPENAI_MAX_RETRIES`, `app/ai/graph.py` | 2 | Rate limits, 5xx and dropped connections are often gone seconds later. A model call changes no data |
+| Embedding retries | `EMBEDDING_MAX_RETRIES`, `app/services/document_service.py` | 2 | Same reason. Nothing is saved before the embeddings return |
+| Whole reply | `REPLY_TIMEOUT_SECONDS`, `app/services/chat_service.py` | 180 s | 8 tool rounds of normal calls fit well inside it |
+| MCP tool call | `MCP_TIMEOUT_SECONDS`, `app/main.py` | 10 s, no retry | A notes tool takes milliseconds. `add_note` writes, so a retry could save a note twice |
+| MCP `list_tools` at startup | `MCP_STARTUP_ATTEMPTS`, `MCP_STARTUP_WAIT_SECONDS`, `app/main.py` | 10 attempts, 2 s apart | The MCP server may still be starting. Listing only reads, so it is safe to repeat |
+| Wait for a free connection (both pools) | `POOL_TIMEOUT_SECONDS`, `app/database.py` | 10 s | A connection is normally free within milliseconds |
+| Connect to PostgreSQL (both pools) | `CONNECT_TIMEOUT_SECONDS`, `app/database.py` | 5 s | The database runs next to the app |
+| One query (both pools) | `STATEMENT_TIMEOUT_MS`, `app/database.py` | 10 s, no retry | Our queries take milliseconds. PostgreSQL cancels a longer one. A write could run twice if retried |
+
+- **OpenAI retries** are done by the OpenAI library itself: a growing wait with jitter, and it follows `Retry-After` on a rate limit. 400 and 401 are not retried. Each retry is logged as `INFO:openai._base_client:Retrying request ...`. A streamed reply can only be retried before its first piece, so the user never sees text twice.
+- **A reply over 3 minutes** is stopped by `asyncio.timeout` around the `astream` loop. `TimeoutError` is caught before `except Exception`, logged with the conversation ID, and the stream ends with `{"type": "error", "message": "The reply took too long. Please try again."}`. A single OpenAI timeout is not a `TimeoutError`, so it gives the usual "could not reply" message.
+- **A slow MCP tool** becomes an error message for the model (from `langchain.mcp`), and the assistant tells the user that the notes are not available.
+- **The database limits** are set per connection: `options="-c statement_timeout=10000"` and `connect_timeout=5` in SQLAlchemy's `connect_args` and in the LangGraph pool's `kwargs`. The MCP server uses `app/database.py`, so it has them too. Alembic builds its own engine, so migrations have no statement timeout.
 
 ## API
 
@@ -258,6 +281,13 @@ See which tools the model chose: `docker compose logs app | grep "Tool call"`. T
 - **Test each connection before use (`check` and `pool_pre_ping`):** one extra round trip per checkout, and in return a database restart costs no failed requests.
 - **`open=False` with `async with`:** opening an async pool in its constructor is deprecated, and `async with` also closes it at shutdown.
 - **Small pools, no PgBouncer:** 40 connections at most is well below 100, and one app process does not need more.
+- **The OpenAI library's own retries:** it already has a growing wait, jitter and `Retry-After`, so no retry loop or library of our own.
+- **Retry only what reads:** model calls, embeddings and the startup `list_tools`. MCP tool calls and database queries are not retried, because `add_note` and writes could happen twice.
+- **One limit for the whole reply, besides each call's own:** a single call can be fast while many calls together still take too long.
+- **`TimeoutError` caught before `Exception`:** otherwise the general handler would catch it and the user would not learn why the reply stopped.
+- **Startup fails after the last `list_tools` attempt:** an app without its notes tools would look fine but fail at the first note.
+- **Statement timeout set by the connection, not per query:** every query gets it, also LangGraph's, and no query can forget it.
+- **The database limits defined once in `app/database.py`:** `app/main.py` imports them for the LangGraph pool, so both pools have the same limits.
 - **`application_name` on every connection:** `pg_stat_activity` then shows which part opened which connections.
 - **Graph built in the lifespan:** the checkpointer and the store need open database connections, and the MCP tools are known only after asking the server.
 - **No open MCP connection while the app runs:** with one long connection, the notes tools would stay broken after the MCP server restarts.
@@ -294,7 +324,7 @@ See which tools the model chose: `docker compose logs app | grep "Tool call"`. T
 - Hashing a password takes about 0.1 s and blocks the server meanwhile, so many logins at once slow down other requests.
 - A stream that has started keeps running even if its token expires during it.
 - The app must restart to see tools that are added to the MCP server later.
-- The app does not start while the MCP server is down. `docker compose up` waits for it, but an automatic reload after a code change does not.
+- The app does not start if the MCP server is still down after about 20 seconds (10 attempts, 2 s apart).
 - If the MCP server is down, the approval card still appears. The save fails after the user approves, and the assistant says so.
 - On Linux, this machine can still reach port 9000 at the internal IP address of the container, as with every container. The port is not published, so `localhost:9000` does not work.
 - The Send button and the chat list stay disabled for a moment after the reply ends, because `done` is sent when `save_memory` has finished.
@@ -302,6 +332,8 @@ See which tools the model chose: `docker compose logs app | grep "Tool call"`. T
 - `save_memory` sees only the latest user message, so "forget that" may not be understood.
 - A request that is running at the moment the database restarts still fails. Only the requests after it work again.
 - If a reply fails, the user's message stays in the history without an answer, and the model sees it next time.
+- A reply stopped by the 3-minute limit leaves the user's message without an answer, as other failed replies do.
+- A reply stopped while `add_note` runs may still save the note.
 - Tool results stay in the chat history and are sent to the model again with every message, so long chats use more tokens.
 - The plan is not shown again after a reload.
 - If the reply fails after an approval, the notes are already saved. The notes list shows them.

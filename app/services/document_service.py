@@ -12,8 +12,20 @@ from app.repositories import document_repository
 
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
 
+# Embedding a 10 MB PDF is a few requests that each take about a second, so 30 s
+# per request means OpenAI is stuck, not slow.
+EMBEDDING_TIMEOUT_SECONDS = 30
+# Embedding saves nothing, so it is safe to repeat after a rate limit, a 5xx
+# error or a dropped connection. The OpenAI library waits between attempts.
+EMBEDDING_MAX_RETRIES = 2
+
 splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=150)
-embeddings = OpenAIEmbeddings(model=settings.embedding_model, api_key=settings.openai_api_key)
+embeddings = OpenAIEmbeddings(
+    model=settings.embedding_model,
+    api_key=settings.openai_api_key,
+    timeout=EMBEDDING_TIMEOUT_SECONDS,
+    max_retries=EMBEDDING_MAX_RETRIES,
+)
 
 
 class InvalidFileError(Exception):
