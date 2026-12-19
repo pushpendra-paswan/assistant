@@ -45,6 +45,7 @@ This is a learning project. The code must be easy to read from top to bottom and
 | MCP (Phase 7) | `langchain[mcp]` and FastMCP |
 | Login (Milestone 8) | PyJWT, `pwdlib` with Argon2, `email-validator` |
 | Connection pools (Milestone 11) | `psycopg_pool` |
+| Rate limiting (Milestone 13) | Redis (`redis:7-alpine`) and the `redis` Python package |
 | Frontend | One page in plain HTML, CSS and JavaScript |
 | Running it | Docker Compose |
 
@@ -64,6 +65,7 @@ EMBEDDING_MODEL=text-embedding-3-small
 JWT_SECRET_KEY=
 JWT_EXPIRE_MINUTES=60
 MCP_API_KEY=
+REDIS_URL=redis://redis:6379/0
 ```
 
 - SQLAlchemy needs the prefix `postgresql+psycopg://`, while LangGraph needs `postgresql://`. Store the plain one and build the SQLAlchemy one from it in `config.py`.
@@ -81,8 +83,8 @@ app/
   database.py        engine and session
   models.py          SQLAlchemy tables
   schemas.py         Pydantic request and response models
-  api/               conversations.py, chat.py, documents.py (4), notes.py (5), auth.py (8)
-  services/          conversation_service.py, chat_service.py, document_service.py (4), note_service.py (5), auth_service.py (8)
+  api/               conversations.py, chat.py, documents.py (4), notes.py (5), auth.py (8), rate_limits.py (13)
+  services/          conversation_service.py, chat_service.py, document_service.py (4), note_service.py (5), auth_service.py (8), rate_limit_service.py (13)
   repositories/      conversation_repository.py, document_repository.py (4), note_repository.py (5), user_repository.py (8)
   ai/
     graph.py         state, nodes, edges and compile
@@ -172,6 +174,7 @@ async def chat(state: MessagesState):
 - Every call to another service has a timeout: OpenAI, the MCP server and the database.
 - Retry only calls that are safe to repeat. Never retry a call that writes data, such as `add_note` or a database write, because a retry could do it twice.
 - Keep every timeout and retry value as a named constant, with a comment saying why it has that value.
+- Redis calls time out after 1 second and are not retried, because a retried INCR could count a request twice.
 
 ## Database
 
@@ -299,8 +302,8 @@ The graph does not change. A user can reach only their own data, and the MCP ser
 
 The project continues with three more milestones, one at a time:
 - **Milestone 11 (done):** connection pools for LangGraph and SQLAlchemy.
-- **Milestone 12:** timeouts and retries for OpenAI, the MCP server and the database.
-- **Milestone 13:** rate limiting per user.
+- **Milestone 12 (done):** timeouts and retries for OpenAI, the MCP server and the database.
+- **Milestone 13:** rate limiting per user, with Redis.
 
 ### Milestone 11: Connection pools
 The graph, the services, the routes and the MCP tools do not change. The app keeps working when the database restarts, and many requests can use the checkpointer and the store at the same time.
@@ -325,6 +328,19 @@ The graph's nodes and edges, the routes and the API do not change. No request ca
 - `PROJECT_CONTEXT.md` has a table of every timeout and retry with its value and reason.
 - No retry library, no circuit breaker, no retries for anything that writes data, no rate limiting (Milestone 13).
 
+### Milestone 13: Rate limiting per user
+The graph, the services other than the new one, and the response of every allowed request do not change. Each user can send only a limited number of expensive requests in a time window, and login and registration are limited per client IP address.
+- Limits: `POST /conversations/{id}/messages` and `POST /conversations/{id}/approve` together 10 per minute and 200 per day per user, `POST /documents` 10 per hour per user, `POST /auth/login` 10 per minute per IP, `POST /auth/register` 5 per hour per IP. Other endpoints are not limited.
+- Over a limit: 429 with `detail` "Too many requests. Try again in N seconds." and a `Retry-After` header with N. Every attempt counts, also one that later fails with 400, 404 or 409. One user's limit never affects another user.
+- `docker-compose.yml` adds a `redis` service with `redis:7-alpine`, started with `redis-server --save "" --appendonly no`, because the counters do not need to survive a restart. Health check `redis-cli ping` with the same interval, timeout and retries as the others. No published port. `app` waits for it to be healthy.
+- `REDIS_URL=redis://redis:6379/0` in `Settings`, `.env` and `.env.example`. `redis` is pinned in `requirements.txt`.
+- `app/services/rate_limit_service.py` has a module-level client from `redis.asyncio.Redis.from_url` with `socket_timeout=1`, `socket_connect_timeout=1` and redis-py's automatic retries turned off, the limits as `(limit, window_seconds)` constants with comments, and one function `hit(key, limit, window_seconds) -> int | None`.
+- `hit` runs one transaction pipeline: `INCR` the key, `EXPIRE` it for the window with `nx=True` (only the first request of a window sets the time), then `TTL`. Over the limit, it returns the TTL, otherwise `None`. On `redis.RedisError` it logs a warning and returns `None`, so the app works without Redis.
+- Keys are `rate:{name}:{subject}:{window_seconds}`, for example `rate:chat:<user_id>:60`.
+- `app/api/rate_limits.py` has `check_limits`, which checks the limits in order and raises `HTTPException(status_code=429, ...)` at the first one that is over, and `limit_login` and `limit_register` (the IP from `request.client.host`). `limit_chat` is in `chat.py` and `limit_upload` in `documents.py` (the user from `get_current_user`), because `auth.py` imports `rate_limits.py`, so `rate_limits.py` cannot import `get_current_user`. They are added with the `dependencies` option of the route decorators, so they run before the route and before any stream starts.
+- The lifespan closes the Redis client after `yield`.
+- No rate-limiting library, only this fixed window. No `X-Forwarded-For`, because there is no trusted proxy and anyone could fake it. No token-based or cost-based limits, no limits on other endpoints.
+
 ## Checking the work
 
 - Test AI features with the real OpenAI models from `.env`. Do not use fake models, except to force an error that the real model will not produce.
@@ -339,4 +355,4 @@ The graph's nodes and edges, the routes and the API do not change. No request ca
 
 ## Out of scope
 
-Refresh tokens, logout and token revocation, password reset, email verification, social login, user roles, Redis, Celery, microservices (except the Phase 7 MCP server), Kubernetes, deployment, multiple agents, frontend frameworks, and scanned PDFs or tables. Do not add these unless I ask.
+Refresh tokens, logout and token revocation, password reset, email verification, social login, user roles, Celery, microservices (except the Phase 7 MCP server), Kubernetes, deployment, multiple agents, frontend frameworks, and scanned PDFs or tables. Do not add these unless I ask. Redis is used only for rate limiting (Milestone 13), not as a cache, queue or session store.

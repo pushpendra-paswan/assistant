@@ -9,10 +9,11 @@ from langgraph.types import Command
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.auth import get_current_user
+from app.api.rate_limits import check_limits
 from app.database import get_session
 from app.models import User
 from app.schemas import ApprovalRequest, ChatResponse, MessageRequest
-from app.services import chat_service
+from app.services import chat_service, rate_limit_service
 
 # Every route here needs a valid token.
 router = APIRouter(
@@ -24,6 +25,17 @@ router = APIRouter(
 
 async def get_graph(request: Request) -> CompiledStateGraph:
     return request.app.state.graph
+
+
+# Messages and approvals both call the model, so they share one count per user.
+# It runs before the route, so a request over the limit gets 429 before any
+# check of the conversation and before the stream starts.
+async def limit_chat(user: User = Depends(get_current_user)) -> None:
+    await check_limits(
+        "chat",
+        str(user.id),
+        [rate_limit_service.CHAT_PER_MINUTE, rate_limit_service.CHAT_PER_DAY],
+    )
 
 
 async def event_stream(
@@ -53,7 +65,7 @@ async def get_messages(
     return chat
 
 
-@router.post("/messages")
+@router.post("/messages", dependencies=[Depends(limit_chat)])
 async def send_message(
     conversation_id: uuid.UUID,
     message: MessageRequest,
@@ -76,7 +88,7 @@ async def send_message(
     )
 
 
-@router.post("/approve")
+@router.post("/approve", dependencies=[Depends(limit_chat)])
 async def approve(
     conversation_id: uuid.UUID,
     decision: ApprovalRequest,

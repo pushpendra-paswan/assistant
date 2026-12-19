@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.rate_limits import limit_login, limit_register
 from app.database import get_session
 from app.models import User
 from app.schemas import RegisterRequest, TokenResponse, UserResponse
@@ -27,7 +28,12 @@ async def get_current_user(
     return user
 
 
-@router.post("/register", response_model=UserResponse, status_code=201)
+@router.post(
+    "/register",
+    response_model=UserResponse,
+    status_code=201,
+    dependencies=[Depends(limit_register)],
+)
 async def register(
     request: RegisterRequest, session: AsyncSession = Depends(get_session)
 ) -> User:
@@ -37,7 +43,7 @@ async def register(
         raise HTTPException(status_code=409, detail=str(error)) from error
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post("/login", response_model=TokenResponse, dependencies=[Depends(limit_login)])
 async def login(
     form: OAuth2PasswordRequestForm = Depends(), session: AsyncSession = Depends(get_session)
 ) -> dict:

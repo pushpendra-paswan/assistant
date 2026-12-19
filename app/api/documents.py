@@ -6,10 +6,11 @@ from openai import OpenAIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.auth import get_current_user
+from app.api.rate_limits import check_limits
 from app.database import get_session
 from app.models import Document, User
 from app.schemas import DocumentResponse
-from app.services import document_service
+from app.services import document_service, rate_limit_service
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +20,17 @@ router = APIRouter(
 )
 
 
-@router.post("", response_model=DocumentResponse, status_code=201)
+# Embedding a PDF is the most expensive request, so uploads have their own limit.
+async def limit_upload(user: User = Depends(get_current_user)) -> None:
+    await check_limits("upload", str(user.id), [rate_limit_service.UPLOAD_PER_HOUR])
+
+
+@router.post(
+    "",
+    response_model=DocumentResponse,
+    status_code=201,
+    dependencies=[Depends(limit_upload)],
+)
 async def upload_document(
     file: UploadFile,
     session: AsyncSession = Depends(get_session),

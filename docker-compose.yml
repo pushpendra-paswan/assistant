@@ -31,6 +31,20 @@ services:
       # The app loads the notes tools from this server when it starts.
       mcp:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # The rate limit counters. They only matter for the next minutes or hours, so
+  # nothing is written to disk and a restart starts them from zero. The port is
+  # not published, so only the other containers can connect.
+  redis:
+    image: redis:7-alpine
+    command: redis-server --save "" --appendonly no
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
 
   # The notes tools. Every call needs MCP_API_KEY, which only the app has. The
   # port is not published either, so only the other containers can connect.

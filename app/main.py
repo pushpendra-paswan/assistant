@@ -16,6 +16,7 @@ from app.ai.graph import build_graph
 from app.api import auth, chat, conversations, documents, notes
 from app.config import settings
 from app.database import CONNECT_TIMEOUT_SECONDS, POOL_TIMEOUT_SECONDS, STATEMENT_TIMEOUT_MS
+from app.services import rate_limit_service
 
 # Print our own INFO logs, such as the tool calls. Libraries still print only
 # warnings and errors.
@@ -100,6 +101,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await store.setup()
         app.state.graph = build_graph(mcp_tools, checkpointer, store)
         yield
+    # The Redis client opens its connections by itself when first used, so only
+    # the closing is done here.
+    await rate_limit_service.client.aclose()
 
 
 app = FastAPI(title="Personal AI Assistant", lifespan=lifespan)

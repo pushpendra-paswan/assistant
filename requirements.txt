@@ -17,3 +17,4 @@ fastmcp==4.2.10
 pyjwt==2.15.1
 pwdlib[argon2]==0.4.2
 email-validator==2.4.0
+redis==8.2.1

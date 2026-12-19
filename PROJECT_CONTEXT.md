@@ -2,7 +2,7 @@
 
 ## Current status
 
-- All 7 phases and the production track are built. Last milestone completed: Milestone 12 (timeouts and retries).
+- All 7 phases and the production track are built. Last milestone completed: Milestone 13 (rate limiting per user).
 - Users can register and log in, and get a JWT access token. Every other endpoint needs that token.
 - Each conversation, document, note and long-term fact belongs to one user, and a user can reach only their own. Another user's conversation or document gives the same 404 as one that does not exist.
 - The MCP server accepts calls only with `MCP_API_KEY`, which only the app has.
@@ -17,17 +17,25 @@
 - The app keeps working when the database restarts, without an app restart, and many requests can read chats at the same time.
 - No request can hang: every call to OpenAI, the MCP server and the database has a timeout, a whole reply stops after 3 minutes, and OpenAI calls are retried twice after a rate limit, a 5xx error or a dropped connection.
 - At startup the app waits up to about 20 seconds for the MCP server.
+- Chat, approvals and uploads are limited per user, and login and registration per client IP address. A request over a limit gets 429 with `Retry-After`. If Redis is down, requests are allowed.
 - Tested with the real OpenAI models (`gpt-5.4-mini` and `text-embedding-3-small`).
 
 ## How to run
 
 ```bash
 cp .env.example .env          # first time only, then set OPENAI_API_KEY, JWT_SECRET_KEY and MCP_API_KEY in .env
-docker compose up --build     # database, MCP server, migrations, then the app on port 8000
+docker compose up --build     # database, Redis, MCP server, migrations, then the app on port 8000
 docker compose restart mcp app  # needed after changing .env, both read it
 docker compose restart mcp    # needed after changing mcp_server/ or the note code, no automatic reload
 docker compose down           # stop and keep the data
 docker compose down -v        # stop and delete the data
+```
+
+See the rate limit counters, and reset them all:
+
+```bash
+docker compose exec redis sh -c 'for k in $(redis-cli --scan --pattern "rate:*"); do echo "$k $(redis-cli GET $k) $(redis-cli TTL $k)"; done'
+docker compose exec redis redis-cli FLUSHDB
 ```
 
 Chat page: http://localhost:8000. Interactive API docs: http://localhost:8000/docs
@@ -61,6 +69,7 @@ docker compose exec app alembic check
 | `MCP_URL` | Address of the MCP server inside the Compose network |
 | `JWT_SECRET_KEY` | Signs the tokens. Changing it makes every issued token invalid |
 | `JWT_EXPIRE_MINUTES` | How long a token is valid, 60 by default |
+| `REDIS_URL` | Address of Redis inside the Compose network, only for the rate limit counters |
 | `MCP_API_KEY` | The app sends it to the MCP server as a bearer token, and the server checks it. Make one with `python3 -c 'import secrets; print(secrets.token_urlsafe(32))'` |
 
 A real environment variable wins over `.env`.
@@ -69,21 +78,23 @@ A real environment variable wins over `.env`.
 
 | File | What it does |
 |---|---|
-| `app/main.py` | Creates the app, loads the MCP tools with a `fastmcp.Client` that sends the key and has a timeout (retried at startup), opens one connection pool for the checkpointer and the store and builds the graph at startup, turns on INFO logs for `app` and for OpenAI's retries, registers routers and the frontend |
+| `app/main.py` | Creates the app, loads the MCP tools with a `fastmcp.Client` that sends the key and has a timeout (retried at startup), opens one connection pool for the checkpointer and the store and builds the graph at startup, turns on INFO logs for `app` and for OpenAI's retries, closes the Redis client at shutdown, registers routers and the frontend |
 | `app/config.py` | `Settings` class, reads `.env` and builds the SQLAlchemy URL |
 | `app/database.py` | Async engine with its connection pool settings and the database timeouts, `SessionLocal` and the `get_session` dependency. The MCP server uses it too |
 | `app/models.py` | SQLAlchemy tables |
 | `app/schemas.py` | Pydantic request and response models |
-| `app/api/auth.py` | Register, login and me routes, the `OAuth2PasswordBearer` scheme and the `get_current_user` dependency |
+| `app/api/auth.py` | Register, login and me routes (register and login with their IP limits), the `OAuth2PasswordBearer` scheme and the `get_current_user` dependency |
+| `app/api/rate_limits.py` | `check_limits`, which counts a request against its limits and raises 429, and the IP limits `limit_login` and `limit_register` |
 | `app/api/conversations.py` | Conversation routes, turns "not found" into a 404 |
-| `app/api/chat.py` | Message and approval routes, turns an approval conflict into a 409, the `get_graph` dependency, formats events as server-sent events |
-| `app/api/documents.py` | Document routes, turns an unusable file into a 400 and an OpenAI failure into a 502 |
+| `app/api/chat.py` | Message and approval routes with the `limit_chat` dependency, turns an approval conflict into a 409, the `get_graph` dependency, formats events as server-sent events |
+| `app/api/documents.py` | Document routes, the upload with the `limit_upload` dependency, turns an unusable file into a 400 and an OpenAI failure into a 502 |
 | `app/api/notes.py` | The route that lists notes |
 | `app/services/auth_service.py` | Hashes and checks passwords, registers users, creates and reads tokens |
 | `app/services/conversation_service.py` | Conversation logic, also deletes the chat's messages |
 | `app/services/chat_service.py` | Reads an old chat and its waiting approval, checks and prepares a message or a decision, runs the graph with a 3-minute limit and yields reply events |
 | `app/services/document_service.py` | Reads, splits, embeds and saves a PDF, and searches the chunks |
 | `app/services/note_service.py` | Saves and lists notes |
+| `app/services/rate_limit_service.py` | The Redis client, the limits as constants, and `hit`, which counts one request in a fixed window |
 | `app/repositories/user_repository.py` | User queries |
 | `app/repositories/conversation_repository.py` | Conversation queries, each one by ID also filtered by the owner |
 | `app/repositories/document_repository.py` | Document queries, delete filtered by the owner, and the vector search |
@@ -97,7 +108,7 @@ A real environment variable wins over `.env`.
 | `samples/company_handbook.pdf` | 3 pages about an invented company, for trying the document search |
 | `alembic/env.py` | Connects Alembic to `Settings` and the models, skips LangGraph's tables |
 | `alembic/versions/` | Migrations, made from the template `alembic/script.py.mako` |
-| `docker-compose.yml`, `Dockerfile`, `requirements.txt` | `db`, `mcp` and `app` services, the image of `mcp` and `app`, and its pinned libraries |
+| `docker-compose.yml`, `Dockerfile`, `requirements.txt` | `db`, `redis`, `mcp` and `app` services, the image of `mcp` and `app`, and its pinned libraries |
 
 ## Database
 
@@ -164,10 +175,12 @@ The app and the MCP server both show as `assistant`. `client_addr` tells them ap
 | Wait for a free connection (both pools) | `POOL_TIMEOUT_SECONDS`, `app/database.py` | 10 s | A connection is normally free within milliseconds |
 | Connect to PostgreSQL (both pools) | `CONNECT_TIMEOUT_SECONDS`, `app/database.py` | 5 s | The database runs next to the app |
 | One query (both pools) | `STATEMENT_TIMEOUT_MS`, `app/database.py` | 10 s, no retry | Our queries take milliseconds. PostgreSQL cancels a longer one. A write could run twice if retried |
+| Redis, connect and each command | `REDIS_TIMEOUT_SECONDS`, `app/services/rate_limit_service.py` | 1 s, no retry | Redis answers in about a millisecond. A retried `INCR` could count a request twice. After a failure the request is allowed |
 
 - **OpenAI retries** are done by the OpenAI library itself: a growing wait with jitter, and it follows `Retry-After` on a rate limit. 400 and 401 are not retried. Each retry is logged as `INFO:openai._base_client:Retrying request ...`. A streamed reply can only be retried before its first piece, so the user never sees text twice.
 - **A reply over 3 minutes** is stopped by `asyncio.timeout` around the `astream` loop. `TimeoutError` is caught before `except Exception`, logged with the conversation ID, and the stream ends with `{"type": "error", "message": "The reply took too long. Please try again."}`. A single OpenAI timeout is not a `TimeoutError`, so it gives the usual "could not reply" message.
 - **A slow MCP tool** becomes an error message for the model (from `langchain.mcp`), and the assistant tells the user that the notes are not available.
+- **Redis retries are off** with `retry=Retry(NoBackoff(), 0)`. In redis-py 8.2.1, `Redis()` retries 10 times with a growing wait by default, and `from_url` happens to give 0, so it is set on purpose. While Redis is stopped, a request fails at once (the name `redis` does not resolve). While it is stuck, each limit waits 1 s, so a chat message waits 2 s.
 - **The database limits** are set per connection: `options="-c statement_timeout=10000"` and `connect_timeout=5` in SQLAlchemy's `connect_args` and in the LangGraph pool's `kwargs`. The MCP server uses `app/database.py`, so it has them too. Alembic builds its own engine, so migrations have no statement timeout.
 
 ## API
@@ -197,6 +210,21 @@ An upload returns 400 if the file is not a PDF, is damaged or password-protected
 An unknown conversation or document returns 404, and an ID that is not a UUID returns 422. A conversation is `id`, `title` and `created_at`.
 
 **How ownership is checked.** `conversation_repository.get_by_id` and `delete_by_id`, and `document_repository.delete_by_id`, take `user_id` and put it in the same `WHERE` as the ID, so another user's item is simply not found. `get_by_id` is a `select(...).where(...)`, because `session.get` can only use the primary key. The five routes that take an ID (`GET` and `POST .../messages`, `POST .../approve`, `DELETE /conversations/{id}`, `DELETE /documents/{id}`) pass `user.id` through `get_chat`, `prepare_message`, `prepare_approval`, `delete_conversation` and `delete_document`. They return "Conversation not found" or "Document not found" with 404, exactly as for an ID that does not exist. The check runs before anything changes: no title, no message, no resumed approval, and `delete_conversation` deletes the checkpoints only if the row was deleted.
+
+### Rate limits
+
+| Endpoints | Limit | Counted per | Key |
+|---|---|---|---|
+| `POST /conversations/{id}/messages` and `POST /conversations/{id}/approve`, together | 10 per minute, then 200 per day | User | `rate:chat:<user_id>:60`, `rate:chat:<user_id>:86400` |
+| `POST /documents` | 10 per hour | User | `rate:upload:<user_id>:3600` |
+| `POST /auth/login` | 10 per minute | Client IP | `rate:login:<ip>:60` |
+| `POST /auth/register` | 5 per hour | Client IP | `rate:register:<ip>:3600` |
+
+Other endpoints are not limited. Over a limit: 429, `{"detail": "Too many requests. Try again in N seconds."}` and the header `Retry-After: N`.
+
+**How a request is counted.** Each limited route has a dependency in its decorator's `dependencies` (`limit_chat`, `limit_upload`, `limit_login`, `limit_register`). It runs after the token check and before the route, so a request over the limit gets 429 before any 404 or 409 check and before a stream starts. Every attempt counts, also one that then fails with 400, 404, 409, or 422 for a bad field. Only a body that is not valid JSON is not counted, because FastAPI rejects it before it runs the dependencies. The dependency calls `check_limits`, which calls `rate_limit_service.hit` for each limit in order and stops at the first one that is over. `hit` runs `INCR`, `EXPIRE <window> NX` and `TTL` in one `MULTI`/`EXEC` pipeline. The first request of a window creates the key and sets its expiry, later ones only count. When the key expires, the next request starts a new window. Over the limit, `hit` returns the TTL, which becomes N. The user ID comes from `get_current_user`, the IP from `request.client.host`. `X-Forwarded-For` is not read.
+
+**Redis** is the `redis` service (`redis:7-alpine`), started with `redis-server --save "" --appendonly no`, so it writes nothing to disk and a restart resets all counters. Its port is not published, and `app` waits until `redis-cli ping` works. The client in `rate_limit_service.py` is created when the module loads and opens connections when first used, so the app also starts while Redis is down. On any `RedisError`, `hit` logs `Rate limit not checked for <key>, Redis failed: ...` and allows the request. It reconnects by itself when Redis is back.
 
 Both streaming endpoints send the same server-sent events:
 
@@ -289,6 +317,17 @@ See which tools the model chose: `docker compose logs app | grep "Tool call"`. T
 - **Statement timeout set by the connection, not per query:** every query gets it, also LangGraph's, and no query can forget it.
 - **The database limits defined once in `app/database.py`:** `app/main.py` imports them for the LangGraph pool, so both pools have the same limits.
 - **`application_name` on every connection:** `pg_stat_activity` then shows which part opened which connections.
+- **Fixed window in Redis, no library:** three commands and one key per limit, easy to read in `redis-cli`. A sliding window would be smoother but needs more code.
+- **Redis for the counters, not PostgreSQL:** keys expire by themselves, and a counter costs no database connection from the pool budget.
+- **`EXPIRE ... NX`:** only the first request of a window sets the end, so requests that keep coming cannot push it further away.
+- **One transaction pipeline:** one round trip, and the key cannot expire between `INCR` and `EXPIRE`, which would leave a counter that never expires.
+- **Allow requests when Redis fails:** a missing limit for a few minutes is better than an app that answers nothing.
+- **Limits as dependencies in the route decorators:** they run before the route and before the stream, the services do not change, and a 429 cannot come after a stream has started.
+- **Messages and approvals share one count:** both call the model, so both cost money.
+- **Stop at the first limit that is over:** a blocked chat message does not count towards the day limit.
+- **`limit_chat` in `chat.py` and `limit_upload` in `documents.py`, not in `rate_limits.py`:** they need `get_current_user` from `auth.py`, and `auth.py` imports `rate_limits.py` for the IP limits. Keeping them all in one file would make the two files import each other.
+- **IP from `request.client.host` only:** there is no trusted proxy, so `X-Forwarded-For` could hold any address.
+- **Counters not saved to disk:** they matter for at most a day, and a reset after a restart only gives users a fresh window.
 - **Graph built in the lifespan:** the checkpointer and the store need open database connections, and the MCP tools are known only after asking the server.
 - **No open MCP connection while the app runs:** with one long connection, the notes tools would stay broken after the MCP server restarts.
 - **`plan` and `chat` inside `build_graph`:** they need the full tool list. The other nodes do not, so they stay outside.
@@ -345,3 +384,9 @@ See which tools the model chose: `docker compose logs app | grep "Tool call"`. T
 - Reading a large PDF blocks the server, so other requests wait until it is done.
 - A PDF with AES encryption is rejected even if it opens without a password, because `pypdf` needs the extra `cryptography` library for it.
 - Changing `EMBEDDING_MODEL` makes the saved vectors useless. Delete and upload the documents again.
+- A fixed window allows up to twice the limit around the moment one window ends and the next begins.
+- While Redis is down, there are no limits.
+- Behind a proxy, every user would share the proxy's IP for login and registration.
+- Users on the same network share the login and registration limits. Through Docker, every request from this machine comes from the same bridge address (for example `172.24.0.1`).
+- While Redis is stuck but reachable, every limited request waits 1 s per limit before it is allowed.
+- An upload over the limit is still received in full before the 429, because FastAPI reads the form before it runs the dependencies. It is not embedded or saved.
