@@ -2,7 +2,7 @@
 
 ## Current status
 
-- All 7 phases and the production track are built. Last milestone completed: Milestone 14 (Ragas evaluation and a baseline).
+- All 7 phases and the production track are built. Last milestone completed: Milestone 15 (better retrieval).
 - Users can register and log in, and get a JWT access token. Every other endpoint needs that token.
 - Each conversation, document, note and long-term fact belongs to one user, and a user can reach only their own. Another user's conversation or document gives the same 404 as one that does not exist.
 - The MCP server accepts calls only with `MCP_API_KEY`, which only the app has.
@@ -19,12 +19,13 @@
 - At startup the app waits up to about 20 seconds for the MCP server.
 - Chat, approvals and uploads are limited per user, and login and registration per client IP address. A request over a limit gets 429 with `Retry-After`. If Redis is down, requests are allowed.
 - One command scores the RAG answers with Ragas on 34 fixed questions about the two sample PDFs, and saves the results. The baseline is below, under "Evaluation".
-- Tested with the real OpenAI models (`gpt-5.4-mini` and `text-embedding-3-small`).
+- Document search combines search by meaning (pgvector, HNSW index) and by keyword (PostgreSQL full-text search), fuses the two lists and reorders them with Cohere Rerank. If Cohere fails, the search still works with the fused order. Context precision rose from 0.794 to 0.905, see "Retrieval experiments".
+- Tested with the real OpenAI models (`gpt-5.4-mini` and `text-embedding-3-small`) and Cohere `rerank-v5.0-pro`.
 
 ## How to run
 
 ```bash
-cp .env.example .env          # first time only, then set OPENAI_API_KEY, JWT_SECRET_KEY and MCP_API_KEY in .env
+cp .env.example .env          # first time only, then set OPENAI_API_KEY, JWT_SECRET_KEY, MCP_API_KEY and COHERE_API_KEY in .env
 docker compose up --build     # database, Redis, MCP server, migrations, then the app on port 8000
 docker compose restart mcp app  # needed after changing .env, both read it
 docker compose restart mcp    # needed after changing mcp_server/ or the note code, no automatic reload
@@ -49,7 +50,7 @@ docker compose run --rm eval python -m eval.run_ragas --label <name>            
 docker compose --profile eval build eval                                         # after changing requirements
 ```
 
-Other options: `--concurrency N` (default 4) and `--judge-model <model>` (default `CHAT_MODEL`).
+Other options: `--concurrency N` (default 4) and `--judge-model <model>` (default `CHAT_MODEL`). With a Cohere trial key (10 rerank calls per minute) use `--concurrency 1`, otherwise many searches get 429 and fall back to the fused order. Check with `grep -c 'Rerank failed'` on the output.
 
 Get a token and use it:
 
@@ -81,6 +82,8 @@ docker compose exec app alembic check
 | `JWT_SECRET_KEY` | Signs the tokens. Changing it makes every issued token invalid |
 | `JWT_EXPIRE_MINUTES` | How long a token is valid, 60 by default |
 | `REDIS_URL` | Address of Redis inside the Compose network, only for the rate limit counters |
+| `COHERE_API_KEY` | Cohere key for the reranker. A wrong or missing key only turns reranking off |
+| `RERANK_MODEL` | Cohere rerank model, `rerank-v5.0-pro` (Cohere's recommendation for new projects) |
 | `MCP_API_KEY` | The app sends it to the MCP server as a bearer token, and the server checks it. Make one with `python3 -c 'import secrets; print(secrets.token_urlsafe(32))'` |
 
 A real environment variable wins over `.env`.
@@ -103,12 +106,12 @@ A real environment variable wins over `.env`.
 | `app/services/auth_service.py` | Hashes and checks passwords, registers users, creates and reads tokens |
 | `app/services/conversation_service.py` | Conversation logic, also deletes the chat's messages |
 | `app/services/chat_service.py` | Reads an old chat and its waiting approval, checks and prepares a message or a decision, runs the graph with a 3-minute limit and yields reply events |
-| `app/services/document_service.py` | Reads, splits, embeds and saves a PDF, and searches the chunks |
+| `app/services/document_service.py` | Reads, splits, embeds and saves a PDF. The search: vector and keyword search, Reciprocal Rank Fusion, the Cohere reranker and its fallback |
 | `app/services/note_service.py` | Saves and lists notes |
 | `app/services/rate_limit_service.py` | The Redis client, the limits as constants, and `hit`, which counts one request in a fixed window |
 | `app/repositories/user_repository.py` | User queries |
 | `app/repositories/conversation_repository.py` | Conversation queries, each one by ID also filtered by the owner |
-| `app/repositories/document_repository.py` | Document queries, delete filtered by the owner, and the vector search |
+| `app/repositories/document_repository.py` | Document queries, delete filtered by the owner, the vector search (with iterative scan) and the keyword search |
 | `app/repositories/note_repository.py` | Note queries |
 | `app/ai/graph.py` | The models, the state, the `Context` with the user, the six nodes, and `build_graph`, which joins the tools, hides `user_id` from the model and connects the nodes |
 | `app/ai/tools.py` | The two tools that run inside the app. `search_documents` reads the user from its runtime |
@@ -120,10 +123,10 @@ A real environment variable wins over `.env`.
 | `samples/product_catalog.pdf` | 8 pages of the same company's products, with look-alike codes, many numbers and a changed delivery rule |
 | `eval/dataset.jsonl` | The 34 evaluation questions, each with its history, reference answer and expected sources |
 | `eval/run_ragas.py` | Runs the app's lifespan, asks every question as a test user, scores the answers, saves and prints the results, and cleans up |
-| `eval/results/` | One JSON file per run, `<date>_<label>.json`. The two baseline runs are kept |
+| `eval/results/` | One JSON file per run, `<date>_<label>.json`. The baseline runs and the Milestone 15 runs are kept |
 | `alembic/env.py` | Connects Alembic to `Settings` and the models, skips LangGraph's tables |
 | `alembic/versions/` | Migrations, made from the template `alembic/script.py.mako` |
-| `docker-compose.yml`, `Dockerfile`, `requirements.txt` | `db`, `redis`, `mcp`, `app` and `eval` services, the image (with the build argument `EXTRA_REQUIREMENTS`), and the app's pinned libraries |
+| `docker-compose.yml`, `Dockerfile`, `requirements.txt` (with `cohere`) | `db`, `redis`, `mcp`, `app` and `eval` services, the image (with the build argument `EXTRA_REQUIREMENTS`), and the app's pinned libraries |
 | `requirements-eval.txt` | `requirements.txt` plus `ragas`, only for the `eval` image |
 
 ## Database
@@ -132,7 +135,7 @@ A real environment variable wins over `.env`.
 |---|---|
 | `conversations` | `id` (UUID, primary key), `title` (text), `created_at` (timestamp with time zone, defaults to now), `user_id` |
 | `documents` | `id` (UUID, primary key), `filename` (text), `created_at` (timestamp with time zone, defaults to now), `user_id` |
-| `document_chunks` | `id` (UUID, primary key), `document_id` (deleted with its document), `page_number`, `content` (text), `embedding` (`vector(1536)`) |
+| `document_chunks` | `id` (UUID, primary key), `document_id` (deleted with its document), `page_number`, `content` (text), `embedding` (`vector(1536)`), `search_vector` (`tsvector`, generated) |
 | `notes` | `id` (UUID, primary key), `title` (text), `content` (text), `created_at` (timestamp with time zone, defaults to now), `user_id` |
 | `users` | `id` (UUID, primary key), `email` (text, unique, always lowercase), `password_hash` (text, Argon2), `created_at` (timestamp with time zone, defaults to now) |
 
@@ -141,6 +144,12 @@ A real environment variable wins over `.env`.
 **Existing data** went to the oldest user (by `created_at`) in the migration `8b848817c8ca`, written by hand: add the column as nullable, set it, delete the rows that are still empty (only when there are no users), then make it not null. Its `downgrade()` drops the indexes and columns.
 
 The documents migration turns on the `vector` extension. Alembic also keeps its own `alembic_version` table.
+
+**Search indexes on `document_chunks`** (pgvector 1.0.0 in `pgvector/pgvector:pg17`):
+
+- `ix_document_chunks_embedding_hnsw` (migration `fe1c3371d6b1`): HNSW on `embedding` with `vector_cosine_ops`, `m=16`, `ef_construction=64` (pgvector's defaults).
+- `search_vector` is `GENERATED ALWAYS AS (to_tsvector('english', content)) STORED`, made with SQLAlchemy's `Computed` (migration `04a94e56511c`). PostgreSQL fills it on insert, and filled it for existing chunks when the column was added. `ix_document_chunks_search_vector` is a GIN index on it.
+- Both indexes are in `__table_args__` of `DocumentChunk`, so `alembic check` reports no differences.
 
 **Messages are stored by the LangGraph checkpointer**, in `checkpoints`, `checkpoint_blobs` and `checkpoint_writes` (plus `checkpoint_migrations`). LangGraph creates these at startup with `setup()`. The `thread_id` in them is the conversation `id`.
 
@@ -191,12 +200,14 @@ The app and the MCP server both show as `assistant`. `client_addr` tells them ap
 | Wait for a free connection (both pools) | `POOL_TIMEOUT_SECONDS`, `app/database.py` | 10 s | A connection is normally free within milliseconds |
 | Connect to PostgreSQL (both pools) | `CONNECT_TIMEOUT_SECONDS`, `app/database.py` | 5 s | The database runs next to the app |
 | One query (both pools) | `STATEMENT_TIMEOUT_MS`, `app/database.py` | 10 s, no retry | Our queries take milliseconds. PostgreSQL cancels a longer one. A write could run twice if retried |
+| Cohere rerank, each attempt | `RERANK_TIMEOUT_SECONDS`, `RERANK_MAX_RETRIES`, `app/services/document_service.py` | 10 s, 2 retries | 20 short chunks take well under a second. Reranking only reads, so a retry is safe. After the last failure the search uses the fused order |
 | Redis, connect and each command | `REDIS_TIMEOUT_SECONDS`, `app/services/rate_limit_service.py` | 1 s, no retry | Redis answers in about a millisecond. A retried `INCR` could count a request twice. After a failure the request is allowed |
 
 - **OpenAI retries** are done by the OpenAI library itself: a growing wait with jitter, and it follows `Retry-After` on a rate limit. 400 and 401 are not retried. Each retry is logged as `INFO:openai._base_client:Retrying request ...`. A streamed reply can only be retried before its first piece, so the user never sees text twice.
 - **A reply over 3 minutes** is stopped by `asyncio.timeout` around the `astream` loop. `TimeoutError` is caught before `except Exception`, logged with the conversation ID, and the stream ends with `{"type": "error", "message": "The reply took too long. Please try again."}`. A single OpenAI timeout is not a `TimeoutError`, so it gives the usual "could not reply" message.
 - **A slow MCP tool** becomes an error message for the model (from `langchain.mcp`), and the assistant tells the user that the notes are not available.
 - **Redis retries are off** with `retry=Retry(NoBackoff(), 0)`. In redis-py 8.2.1, `Redis()` retries 10 times with a growing wait by default, and `from_url` happens to give 0, so it is set on purpose. While Redis is stopped, a request fails at once (the name `redis` does not resolve). While it is stuck, each limit waits 1 s, so a chat message waits 2 s.
+- **Cohere retries** are done by the SDK (`AsyncClientV2(timeout=..., max_retries=...)`): only after 429, 408, 409 or a 5xx, with a growing wait (from 1 s) and jitter, and it follows `Retry-After` up to 60 s. So a rate-limited search can wait up to about 2 minutes before it falls back. A wrong key (401) is not retried.
 - **The database limits** are set per connection: `options="-c statement_timeout=10000"` and `connect_timeout=5` in SQLAlchemy's `connect_args` and in the LangGraph pool's `kwargs`. The MCP server uses `app/database.py`, so it has them too. Alembic builds its own engine, so migrations have no statement timeout.
 
 ## Evaluation
@@ -243,6 +254,41 @@ A judge call that fails gives no score for that metric, and the error is saved w
 | general | 3 | - | - | - | 0.916 | - | - | 1.000 |
 
 The same code a second time (`eval/results/2026-12-20_baseline-repeat.json`), overall: faithfulness 0.972 (-0.020), context precision 0.837 (+0.043), context recall 0.940 (-0.040), answer relevancy 0.875 (+0.005), answer accuracy 0.879 (-0.024), citation hit 0.846 (-0.077), search correct 0.971 (0). So a change of up to about 0.05 in one overall average, or 0.08 in citation hit, can be noise. The model words its search queries and answers differently each time.
+
+### Retrieval experiments (Milestone 15)
+
+All on 2026-12-20, same models and judge as the baseline, 34 questions. The Milestone 15 runs show commit `f544338`, because they ran on uncommitted changes on top of it. Overall averages, then context precision per category (factual / exact / multi_part / follow_up).
+
+| Run | Faith. | Ctx prec. | Ctx recall | Ans. rel. | Ans. acc. | Citation | Search | Ctx prec. per category | Kept |
+|---|---|---|---|---|---|---|---|---|---|
+| `baseline` | 0.992 | 0.794 | 0.980 | 0.870 | 0.903 | 0.923 | 0.971 | 0.91 / 0.80 / 0.50 / 0.76 | - |
+| `baseline-repeat` | 0.972 | 0.837 | 0.940 | 0.875 | 0.879 | 0.846 | 0.971 | 0.91 / 0.86 / 0.62 / 0.82 | - |
+| `hnsw` | 0.951 | 0.851 | 0.947 | 0.872 | 0.875 | 0.808 | 0.971 | 0.91 / 0.81 / 0.69 / 0.93 | Yes, see below |
+| `hybrid` | 0.980 | 0.841 | 0.960 | 0.881 | 0.903 | 0.923 | 0.971 | 0.94 / 0.80 / 0.67 / 0.80 | Yes |
+| `rerank` (`--concurrency 1`) | 1.000 | 0.905 | 0.960 | 0.876 | 0.911 | 0.885 | 0.971 | 1.00 / 0.97 / 0.45 / 1.00 | Yes |
+| `rerank-threshold` (drop below 0.1, keep at least 1) | 0.960 | 0.930 | 0.960 | 0.878 | 0.927 | 0.846 | 0.971 | 1.00 / 1.00 / 0.56 / 1.00 | No |
+| `rerank-repeat` (final code again) | 0.980 | 0.905 | 0.980 | 0.887 | 0.903 | 0.885 | 0.971 | 1.00 / 0.97 / 0.49 / 0.96 | - |
+
+- **`hnsw`:** citation hit fell 0.115, more than the 0.08 noise, which by the rule would undo the part. It was kept because the index cannot have caused it: with 11 chunks PostgreSQL uses a sequential scan and an exact sort (checked with `EXPLAIN`), so the chunks were the same as in the baseline. All 5 misses had the right page among the chunks: `factual_08` did not search, `multi_part_01` and `follow_up_03` cited only page 7 (as in the baseline), `multi_part_02` gave no source, and `factual_07` got an empty reply from the model.
+- **`hybrid`:** every change within the noise. With 11 chunks the vector list already holds every chunk, so fusion only changes the order. Kept because nothing dropped and it covers exact codes on larger data.
+- **`rerank`:** context precision +0.111 over the baseline, more than twice the noise, and nothing dropped by more than the noise. The first try with `--concurrency 4` got 429 from Cohere on 16 of 36 searches (trial key, 10 calls per minute), which then used the fused order. It is kept as `2026-12-20_rerank-rate-limited.json` (context precision 0.896) and is not counted. The runs with `--concurrency 1` had no fallback.
+- **Threshold:** context precision +0.025 over `rerank`, less than the noise, so it was undone. 0.1 was chosen before the run, not from the scores. Cohere's docs give no number, only a method with 30 to 50 borderline query and chunk pairs, which was not done.
+- **Repeat:** the final code gave the same context precision (0.905) and every other overall average within 0.02.
+
+### Speed test (HNSW)
+
+A temporary `pgvector/pgvector:pg17` container on the Compose network, without a named volume, with the migrations applied. 20,000 chunks with random 1536-dimension vectors: 2,000 for a small user, 18,000 for a big one. The query is the one `find_closest_chunks` sends, with `LIMIT 20`. Removed afterwards.
+
+| Case | Plan | Execution time | Rows |
+|---|---|---|---|
+| Big user, no index | Seq scan + sort | 145 ms | 20 |
+| Big user, HNSW, `relaxed_order` | Index scan on `ix_document_chunks_embedding_hnsw` | 2.1 ms | 20 |
+| Small user, no index | Seq scan + sort | 17 ms | 20 |
+| Small user, index present | The planner still chooses a seq scan (2,000 rows are cheap) | 12 ms | 20 |
+| Small user, index forced, iterative scan off | Index scan, then the filter | 4.8 ms | **4** |
+| Small user, index forced, `relaxed_order` | Index scan, read 235 rows until 20 passed | 10.4 ms | 20 |
+
+Building the index for 20,000 vectors took 88 s, because the graph outgrew the default `maintenance_work_mem` (64 MB) after 9,752 rows. With random vectors the index found 5 of the 20 exact closest rows. Random vectors are a worst case, because all distances are nearly equal. Real embeddings were not measured at this size.
 
 ## API
 
@@ -338,7 +384,19 @@ See which tools the model chose: `docker compose logs app | grep "Tool call"`. T
 
 **Upload**, inside the request: read each page with `pypdf` → split each page into chunks of up to 1000 characters with an overlap of 150 → embed all chunks → save the document and its chunks in one transaction.
 
-**Search**: embed the query → get the 5 chunks with the smallest cosine distance, from the user's own documents.
+**Search** (`document_service.search`), only in the user's own documents:
+
+```
+query → embed → vector search, 20 closest (cosine, HNSW) ─┐
+                                                          ├→ Reciprocal Rank Fusion → up to 20 → Cohere rerank → 5 chunks
+query → keyword search, 20 best (websearch_to_tsquery) ───┘                                   (on failure: first 5 fused)
+```
+
+- `find_closest_chunks(session, user_id, embedding, limit)` first runs `SET LOCAL hnsw.iterative_scan = relaxed_order`, so the index keeps reading until `limit` rows pass the user filter. The search is a `MATERIALIZED` CTE sorted by distance again outside, because `relaxed_order` can return rows slightly out of order.
+- `find_keyword_chunks(session, user_id, query, limit)` matches `search_vector @@ websearch_to_tsquery('english', query)` and sorts by `ts_rank_cd`. Every word of the query must be in the chunk.
+- Both return `id`, `filename`, `page_number` and `content`. Fusion gives each chunk the sum of `1 / (RRF_K + rank)` over the lists it is in, and keeps each chunk once. Constants: `CANDIDATES_PER_SEARCH = 20`, `RRF_K = 60`, `FINAL_CHUNKS = 5`.
+- The reranker gets the question and the text of the fused candidates and returns the best `FINAL_CHUNKS`. No score threshold. On any error it logs `Rerank failed, using the hybrid order: ...` and returns the first 5 fused chunks.
+- `search_documents` formats the chunks as before, so the tool and the evaluation did not change.
 
 ## Decisions
 
@@ -407,8 +465,17 @@ See which tools the model chose: `docker compose logs app | grep "Tool call"`. T
 - **Search is a tool, not a fixed step:** the model writes its own query, so follow-up questions work, and a question such as "What is Docker?" needs no search.
 - **A new search for each document question:** the prompt asks for it even if an earlier result has the answer, because the documents may have changed.
 - **Only `app` logs INFO:** the tool calls are easy to find, without a line for every OpenAI request.
-- **No vector index:** exact search is fast enough for a small project and always finds the closest chunks.
-- **No distance limit in the search:** there are always 5 chunks if enough exist, and the prompt tells the model to ignore the ones that do not help.
+- **HNSW, not IVFFlat:** it needs no training data, so it works from the first chunk, and new chunks need no rebuild.
+- **Iterative scan per transaction (`SET LOCAL`):** only the search uses it, and it ends with the session's transaction, so no other query or connection is changed.
+- **Re-sort in a `MATERIALIZED` CTE:** the outer `ORDER BY` cannot be merged into the index scan, and the code stays one query.
+- **Generated `search_vector` column:** PostgreSQL keeps it right for every insert, and the upload code did not change.
+- **`websearch_to_tsquery`:** it accepts any text without a syntax error, so the model's query can be passed as it is.
+- **Reciprocal Rank Fusion:** it uses only the ranks, because a cosine distance and a `ts_rank_cd` score cannot be compared.
+- **Fall back to the fused order when Cohere fails:** a search without reranking is still good, and a chat without search is not.
+- **`except Exception` around the reranker:** the SDK raises its own `ApiError` for an error answer and httpx's errors for timeouts. Every one means the same: use the fused order. The error is logged.
+- **No rerank score threshold:** it did not raise context precision by more than the noise.
+- **`rerank-v5.0-pro`:** Cohere's recommendation for new projects. 20 short chunks per search are cheap for it.
+- **No distance or score limit in the search:** there are always 5 chunks if enough exist, and the prompt tells the model to ignore the ones that do not help.
 - **Embedding before saving:** an OpenAI failure leaves nothing in the database.
 - **Any `pypdf` failure means "could not be read":** damaged files fail in many different ways, not only with `pypdf`'s own errors.
 - **Ragas only in the `eval` image:** it brings about 35 more packages, which the app never needs. The build argument keeps one `Dockerfile` for both.
@@ -457,11 +524,15 @@ See which tools the model chose: `docker compose logs app | grep "Tool call"`. T
 - Users on the same network share the login and registration limits. Through Docker, every request from this machine comes from the same bridge address (for example `172.24.0.1`).
 - While Redis is stuck but reachable, every limited request waits 1 s per limit before it is allowed.
 - An upload over the limit is still received in full before the 429, because FastAPI reads the form before it runs the dependencies. It is not embedded or saved.
-- Baseline: `factual_08` ("What does HX mean in a product code?") never searches, in both runs. The model treats it as a general question and gives a generic answer.
-- Baseline: context precision is lowest for `multi_part` (0.50 and 0.63). The search always returns 5 chunks, and for HX-220 questions page 4 (HX-222 and HX-230, which mentions the HX-220) ranks above page 3, where the HX-220 is.
-- Baseline: `factual_09` found page 1 in one run and not in the other, and then said that the catalog does not give the brightness setting. The search query differs between runs.
-- Baseline: `multi_part_01` and `follow_up_03` cite only page 7, not the lantern page where the battery pack is named. For `follow_up_03`, page 5 may be a stricter expectation than the last answer needs. It was not changed after the score.
+- `factual_08` ("What does HX mean in a product code?") never searches, in every run so far. The model treats it as a general question and gives a generic answer.
+- Context precision is still lowest for `multi_part` (0.45 and 0.49 with the reranker). The reranker now puts page 3 (the HX-220) above page 4, but it ranks by the question alone, so the second page a question needs (page 7, the battery pack's price) can drop below unrelated pages.
+- `multi_part_01` and `follow_up_03` cite only page 7 in every run, not the lantern page where the battery pack is named. For `follow_up_03`, page 5 may be a stricter expectation than the last answer needs. It was not changed after the score.
 - Baseline: `follow_up_02` was answered right in both runs, but the judge gave answer accuracy 0.5 both times, and `unanswerable_01` gets 0.5 in both runs for a correct "not found" that also names the closest models. The judge is not always right on single questions.
 - Baseline: `multi_part_02` searched twice and got the same 5 chunks twice. The duplicates are scored as they are.
 - The `eval` image has `jiter` 0.18.0 instead of the app's 0.21.0, because a Ragas dependency needs it. Other transitive libraries are not pinned, so the two images can differ when built on different days.
 - An evaluation run prints Pydantic serializer warnings about the `context` field. They change no result.
+- The keyword search needs every word of the query in one chunk, so a question in full words ("How much does the BP-60 battery pack weigh?") often finds nothing by keyword, and only the vector search counts. Short queries with codes do match.
+- A Cohere trial key allows 10 rerank calls per minute and 1,000 per month. Above that, searches fall back to the fused order. Each full evaluation uses about 36 calls.
+- A rate-limited Cohere call can wait up to about 2 minutes (2 retries, `Retry-After` up to 60 s each) before the search falls back.
+- Building the HNSW index on many chunks is slow with the default `maintenance_work_mem` (88 s for 20,000). Each upload also updates the index.
+- In the `hnsw` run, `factual_07` got an empty reply from the model although the right chunks were found. It did not happen again.

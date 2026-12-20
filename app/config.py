@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     jwt_expire_minutes: int
     mcp_api_key: SecretStr  # the app sends it, the MCP server checks it
     redis_url: str  # only for the rate limit counters
+    cohere_api_key: SecretStr  # for the reranker, hidden like the other keys
+    rerank_model: str
 
     @property
     def sqlalchemy_url(self) -> str:

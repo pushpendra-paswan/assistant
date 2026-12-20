@@ -1,0 +1,1125 @@
+{
+  "date": "2026-12-20",
+  "label": "rerank",
+  "commit": "f544338d78aaf471ff6e85808a9d5e48f9f0984b",
+  "chat_model": "gpt-5.4-mini",
+  "embedding_model": "text-embedding-3-small",
+  "judge_model": "gpt-5.4-mini",
+  "dataset_lines": 34,
+  "questions_run": 34,
+  "averages": {
+    "overall": {
+      "faithfulness": 1.0,
+      "context_precision": 0.905,
+      "context_recall": 0.96,
+      "answer_relevancy": 0.876,
+      "answer_accuracy": 0.911,
+      "citation_hit": 0.885,
+      "search_correct": 0.971
+    },
+    "factual": {
+      "faithfulness": 1.0,
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "answer_relevancy": 0.856,
+      "answer_accuracy": 0.917,
+      "citation_hit": 0.917,
+      "search_correct": 0.917
+    },
+    "exact": {
+      "faithfulness": 1.0,
+      "context_precision": 0.972,
+      "context_recall": 1.0,
+      "answer_relevancy": 0.99,
+      "answer_accuracy": 1.0,
+      "citation_hit": 1.0,
+      "search_correct": 1.0
+    },
+    "multi_part": {
+      "faithfulness": 1.0,
+      "context_precision": 0.445,
+      "context_recall": 1.0,
+      "answer_relevancy": 0.978,
+      "answer_accuracy": 1.0,
+      "citation_hit": 0.75,
+      "search_correct": 1.0
+    },
+    "follow_up": {
+      "faithfulness": 1.0,
+      "context_precision": 1.0,
+      "context_recall": 0.75,
+      "answer_relevancy": 0.676,
+      "answer_accuracy": 0.812,
+      "citation_hit": 0.75,
+      "search_correct": 1.0
+    },
+    "unanswerable": {
+      "faithfulness": null,
+      "context_precision": null,
+      "context_recall": null,
+      "answer_relevancy": null,
+      "answer_accuracy": 0.8,
+      "citation_hit": null,
+      "search_correct": 1.0
+    },
+    "general": {
+      "faithfulness": null,
+      "context_precision": null,
+      "context_recall": null,
+      "answer_relevancy": 0.861,
+      "answer_accuracy": null,
+      "citation_hit": null,
+      "search_correct": 1.0
+    }
+  },
+  "questions": [
+    {
+      "id": "factual_01",
+      "category": "factual",
+      "question": "How many days after delivery can a customer return a product?",
+      "history": [],
+      "reference": "A customer can return any product within 45 days of delivery. The product must be complete, but the original box is not needed.",
+      "expected_sources": [
+        {
+          "filename": "company_handbook.pdf",
+          "page": 2
+        }
+      ],
+      "response": "A customer can return a product within 45 days of delivery (company_handbook.pdf, page 2).",
+      "searched": true,
+      "retrieved_contexts": [
+        "[company_handbook.pdf, page 2]\nOrders, Refunds and Repairs\nCustomers can return any product within 45 days of delivery. The product must be complete, but the\noriginal box is not needed.\nRefunds take 9 working days, counted from the day the returned product reaches our Dunmore\nwarehouse. The money goes back to the payment method used for the order.\nExchanges are faster than refunds. We send the replacement within 2 working days after the\ncustomer asks for an exchange, and the customer has 14 days to send the old product back.\nEvery lantern has a 6 year warranty. It covers the battery, the solar panel and the housing. It does\nnot cover damage from salt water.\nCustomers can reach the support team from Monday to Saturday, between 7:30 and 16:00.",
+        "[product_catalog.pdf, page 8]\nOrdering and Delivery\nCustomers can order on our website or by phone. Orders are delivered within 2 working days in\nthe Fennick Bay region and within 4 working days elsewhere in the country.\nFree delivery. The rule for free delivery changed on 1 April 2026.\nOld rule, for orders placed until 31 March 2026: delivery is free for orders over 150 euros.\nNew rule, for orders placed from 1 April 2026: delivery is free for orders over 120 euros.\nThe date on which the order was placed decides which rule applies, not the delivery date. Below\nthe limit, delivery costs 6.50 euros.\nBulk discount. An order of 10 or more lanterns with the same code gets 10 percent off those\nlanterns, and an order of 25 or more gets 15 percent off. The bulk discount does not apply to\nbattery packs or accessories.",
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories.",
+        "[product_catalog.pdf, page 7]\nBatteries, Panels and Accessories\nEach lantern page names the battery pack that the lantern takes.\nBP-20 battery pack. Capacity: 2,600 mAh. Weight: 95 grams. Price: 19 euros.\nBP-40 battery pack. Capacity: 5,200 mAh. Weight: 160 grams. Price: 29 euros.\nBP-42 battery pack. Capacity: 6,800 mAh. Weight: 190 grams. Price: 39 euros.\nBP-60 battery pack. Capacity: 10,000 mAh. Weight: 280 grams. Price: 55 euros.\nA battery pack that comes with a lantern has the lantern's warranty. A spare battery pack bought\non its own has a 2 year warranty.\nSP-5 folding solar panel. 5 watts. Charges a lantern through its USB-C port. Price: 24 euros.\nMB-1 mast bracket. Holds any Harbour lantern on a mast or rail. Price: 14 euros.",
+        "[company_handbook.pdf, page 1]\nCompany Handbook: About Us\nWelcome to Brightwater Lantern Company. We design and repair solar lanterns for campsites, boats\nand small farms. This handbook explains how we work and what customers and employees can\nexpect from us.\nThe company was founded in 2011 by Marta Oyelaran and Jonas Pell in the harbour town of\nFennick Bay. It started in a rented boathouse with three employees. Today 84 people work here.\nOur head office is at 17 Cooper Lane, Fennick Bay. The repair workshop is next door, and the\nwarehouse is in Dunmore, 40 kilometres to the north.\nOur best known product is the Heron 3 lantern. It runs for 31 hours on a full charge and weighs 420\ngrams."
+      ],
+      "scores": {
+        "faithfulness": 1.0,
+        "context_precision": 0.9999999999,
+        "context_recall": 1.0,
+        "answer_relevancy": 0.9279258159271341,
+        "answer_accuracy": 0.75,
+        "citation_hit": 1.0,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.9539894022610191,
+      "errors": []
+    },
+    {
+      "id": "factual_02",
+      "category": "factual",
+      "question": "How many days of paid holiday do full-time employees get?",
+      "history": [],
+      "reference": "Full-time employees get 27 days of paid holiday each year.",
+      "expected_sources": [
+        {
+          "filename": "company_handbook.pdf",
+          "page": 3
+        }
+      ],
+      "response": "Full-time employees get 27 days of paid holiday each year (company_handbook.pdf, page 3).",
+      "searched": true,
+      "retrieved_contexts": [
+        "[company_handbook.pdf, page 3]\nWorking at Brightwater\nFull-time employees get 27 days of paid holiday each year. Up to 6 unused days can be moved to\nthe next year, and they must be used before the end of April.\nEmployees may work from home 2 days each week. Wednesday is the shared office day, when\neveryone comes in and the company pays for lunch.\nEach employee has a yearly learning budget of 650 euros for courses, books and conferences. A\nteam lead approves the spending.\nExpense reports are due on the 5th day of the next month. Reports need a receipt for every item\nabove 20 euros.\nNew employees spend their first week in the repair workshop, so that everyone knows how our\nlanterns are built.",
+        "[company_handbook.pdf, page 1]\nCompany Handbook: About Us\nWelcome to Brightwater Lantern Company. We design and repair solar lanterns for campsites, boats\nand small farms. This handbook explains how we work and what customers and employees can\nexpect from us.\nThe company was founded in 2011 by Marta Oyelaran and Jonas Pell in the harbour town of\nFennick Bay. It started in a rented boathouse with three employees. Today 84 people work here.\nOur head office is at 17 Cooper Lane, Fennick Bay. The repair workshop is next door, and the\nwarehouse is in Dunmore, 40 kilometres to the north.\nOur best known product is the Heron 3 lantern. It runs for 31 hours on a full charge and weighs 420\ngrams.",
+        "[company_handbook.pdf, page 2]\nOrders, Refunds and Repairs\nCustomers can return any product within 45 days of delivery. The product must be complete, but the\noriginal box is not needed.\nRefunds take 9 working days, counted from the day the returned product reaches our Dunmore\nwarehouse. The money goes back to the payment method used for the order.\nExchanges are faster than refunds. We send the replacement within 2 working days after the\ncustomer asks for an exchange, and the customer has 14 days to send the old product back.\nEvery lantern has a 6 year warranty. It covers the battery, the solar panel and the housing. It does\nnot cover damage from salt water.\nCustomers can reach the support team from Monday to Saturday, between 7:30 and 16:00.",
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories.",
+        "[product_catalog.pdf, page 8]\nOrdering and Delivery\nCustomers can order on our website or by phone. Orders are delivered within 2 working days in\nthe Fennick Bay region and within 4 working days elsewhere in the country.\nFree delivery. The rule for free delivery changed on 1 April 2026.\nOld rule, for orders placed until 31 March 2026: delivery is free for orders over 150 euros.\nNew rule, for orders placed from 1 April 2026: delivery is free for orders over 120 euros.\nThe date on which the order was placed decides which rule applies, not the delivery date. Below\nthe limit, delivery costs 6.50 euros.\nBulk discount. An order of 10 or more lanterns with the same code gets 10 percent off those\nlanterns, and an order of 25 or more gets 15 percent off. The bulk discount does not apply to\nbattery packs or accessories."
+      ],
+      "scores": {
+        "faithfulness": 1.0,
+        "context_precision": 0.9999999999,
+        "context_recall": 1.0,
+        "answer_relevancy": 0.9771913246553,
+        "answer_accuracy": 1.0,
+        "citation_hit": 1.0,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.9967416177936144,
+      "errors": []
+    },
+    {
+      "id": "factual_03",
+      "category": "factual",
+      "question": "When was the company founded, and by whom?",
+      "history": [],
+      "reference": "Brightwater Lantern Company was founded in 2011 by Marta Oyelaran and Jonas Pell.",
+      "expected_sources": [
+        {
+          "filename": "company_handbook.pdf",
+          "page": 1
+        }
+      ],
+      "response": "The company was founded in 2011 by Marta Oyelaran and Jonas Pell (company_handbook.pdf, page 1).",
+      "searched": true,
+      "retrieved_contexts": [
+        "[company_handbook.pdf, page 1]\nCompany Handbook: About Us\nWelcome to Brightwater Lantern Company. We design and repair solar lanterns for campsites, boats\nand small farms. This handbook explains how we work and what customers and employees can\nexpect from us.\nThe company was founded in 2011 by Marta Oyelaran and Jonas Pell in the harbour town of\nFennick Bay. It started in a rented boathouse with three employees. Today 84 people work here.\nOur head office is at 17 Cooper Lane, Fennick Bay. The repair workshop is next door, and the\nwarehouse is in Dunmore, 40 kilometres to the north.\nOur best known product is the Heron 3 lantern. It runs for 31 hours on a full charge and weighs 420\ngrams.",
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories.",
+        "[product_catalog.pdf, page 2]\nHeron Series\nThe Heron lanterns are our general purpose lanterns for the home, the garden and the campsite.\nHeron 3 (HN-3). Our best known lantern. Battery hours: 31. Weight: 420 grams. Brightness: 180\nlumens. Battery pack: BP-20. Price: 59 euros.\nHeron 2 (HN-2). The older model, sold until our stock runs out. Battery hours: 22. Weight: 450\ngrams. Brightness: 120 lumens. Battery pack: BP-20. Price: 45 euros.\nHeron Mini (HN-M). A small lantern for a bag or a bedside table. Battery hours: 12. Weight: 190\ngrams. Brightness: 90 lumens. The battery is built in and cannot be replaced. Price: 29 euros.",
+        "[company_handbook.pdf, page 3]\nWorking at Brightwater\nFull-time employees get 27 days of paid holiday each year. Up to 6 unused days can be moved to\nthe next year, and they must be used before the end of April.\nEmployees may work from home 2 days each week. Wednesday is the shared office day, when\neveryone comes in and the company pays for lunch.\nEach employee has a yearly learning budget of 650 euros for courses, books and conferences. A\nteam lead approves the spending.\nExpense reports are due on the 5th day of the next month. Reports need a receipt for every item\nabove 20 euros.\nNew employees spend their first week in the repair workshop, so that everyone knows how our\nlanterns are built.",
+        "[product_catalog.pdf, page 8]\nOrdering and Delivery\nCustomers can order on our website or by phone. Orders are delivered within 2 working days in\nthe Fennick Bay region and within 4 working days elsewhere in the country.\nFree delivery. The rule for free delivery changed on 1 April 2026.\nOld rule, for orders placed until 31 March 2026: delivery is free for orders over 150 euros.\nNew rule, for orders placed from 1 April 2026: delivery is free for orders over 120 euros.\nThe date on which the order was placed decides which rule applies, not the delivery date. Below\nthe limit, delivery costs 6.50 euros.\nBulk discount. An order of 10 or more lanterns with the same code gets 10 percent off those\nlanterns, and an order of 25 or more gets 15 percent off. The bulk discount does not apply to\nbattery packs or accessories."
+      ],
+      "scores": {
+        "faithfulness": 1.0,
+        "context_precision": 0.9999999999,
+        "context_recall": 1.0,
+        "answer_relevancy": 0.9865575373518066,
+        "answer_accuracy": 1.0,
+        "citation_hit": 1.0,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.9980796481788295,
+      "errors": []
+    },
+    {
+      "id": "factual_04",
+      "category": "factual",
+      "question": "How many people work at Brightwater today?",
+      "history": [],
+      "reference": "84 people work at Brightwater today.",
+      "expected_sources": [
+        {
+          "filename": "company_handbook.pdf",
+          "page": 1
+        }
+      ],
+      "response": "84 people work at Brightwater today. (company_handbook.pdf, page 1)",
+      "searched": true,
+      "retrieved_contexts": [
+        "[company_handbook.pdf, page 1]\nCompany Handbook: About Us\nWelcome to Brightwater Lantern Company. We design and repair solar lanterns for campsites, boats\nand small farms. This handbook explains how we work and what customers and employees can\nexpect from us.\nThe company was founded in 2011 by Marta Oyelaran and Jonas Pell in the harbour town of\nFennick Bay. It started in a rented boathouse with three employees. Today 84 people work here.\nOur head office is at 17 Cooper Lane, Fennick Bay. The repair workshop is next door, and the\nwarehouse is in Dunmore, 40 kilometres to the north.\nOur best known product is the Heron 3 lantern. It runs for 31 hours on a full charge and weighs 420\ngrams.",
+        "[company_handbook.pdf, page 3]\nWorking at Brightwater\nFull-time employees get 27 days of paid holiday each year. Up to 6 unused days can be moved to\nthe next year, and they must be used before the end of April.\nEmployees may work from home 2 days each week. Wednesday is the shared office day, when\neveryone comes in and the company pays for lunch.\nEach employee has a yearly learning budget of 650 euros for courses, books and conferences. A\nteam lead approves the spending.\nExpense reports are due on the 5th day of the next month. Reports need a receipt for every item\nabove 20 euros.\nNew employees spend their first week in the repair workshop, so that everyone knows how our\nlanterns are built.",
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories.",
+        "[product_catalog.pdf, page 4]\nHarbour Series (HX), Part 2\nHX-222 Harbour Pro Plus. Battery hours: 52. Weight: 720 grams. Brightness: 450 lumens. It has\nthe red night mode of the HX-220 and a USB-C port that can charge a phone. Battery pack:\nBP-42. Price: 159 euros.\nHX-230 Harbour Signal. Battery hours: 36. Weight: 760 grams. Brightness: 300 lumens. It has a\nflashing signal mode that can be seen from up to 3 nautical miles away. Battery pack: BP-42.\nPrice: 149 euros.\nThe HX-220, HX-222 and HX-230 all use the same battery pack. The HX-200 and HX-202 use a\nsmaller one.",
+        "[company_handbook.pdf, page 2]\nOrders, Refunds and Repairs\nCustomers can return any product within 45 days of delivery. The product must be complete, but the\noriginal box is not needed.\nRefunds take 9 working days, counted from the day the returned product reaches our Dunmore\nwarehouse. The money goes back to the payment method used for the order.\nExchanges are faster than refunds. We send the replacement within 2 working days after the\ncustomer asks for an exchange, and the customer has 14 days to send the old product back.\nEvery lantern has a 6 year warranty. It covers the battery, the solar panel and the housing. It does\nnot cover damage from salt water.\nCustomers can reach the support team from Monday to Saturday, between 7:30 and 16:00."
+      ],
+      "scores": {
+        "faithfulness": 1.0,
+        "context_precision": 0.9999999999,
+        "context_recall": 1.0,
+        "answer_relevancy": 0.9999997119823384,
+        "answer_accuracy": 1.0,
+        "citation_hit": 1.0,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.9999999588403341,
+      "errors": []
+    },
+    {
+      "id": "factual_05",
+      "category": "factual",
+      "question": "What damage does the lantern warranty not cover?",
+      "history": [],
+      "reference": "The warranty does not cover damage from salt water.",
+      "expected_sources": [
+        {
+          "filename": "company_handbook.pdf",
+          "page": 2
+        }
+      ],
+      "response": "The lantern warranty does not cover damage from salt water (company_handbook.pdf, page 2).",
+      "searched": true,
+      "retrieved_contexts": [
+        "[company_handbook.pdf, page 2]\nOrders, Refunds and Repairs\nCustomers can return any product within 45 days of delivery. The product must be complete, but the\noriginal box is not needed.\nRefunds take 9 working days, counted from the day the returned product reaches our Dunmore\nwarehouse. The money goes back to the payment method used for the order.\nExchanges are faster than refunds. We send the replacement within 2 working days after the\ncustomer asks for an exchange, and the customer has 14 days to send the old product back.\nEvery lantern has a 6 year warranty. It covers the battery, the solar panel and the housing. It does\nnot cover damage from salt water.\nCustomers can reach the support team from Monday to Saturday, between 7:30 and 16:00.",
+        "[product_catalog.pdf, page 7]\nBatteries, Panels and Accessories\nEach lantern page names the battery pack that the lantern takes.\nBP-20 battery pack. Capacity: 2,600 mAh. Weight: 95 grams. Price: 19 euros.\nBP-40 battery pack. Capacity: 5,200 mAh. Weight: 160 grams. Price: 29 euros.\nBP-42 battery pack. Capacity: 6,800 mAh. Weight: 190 grams. Price: 39 euros.\nBP-60 battery pack. Capacity: 10,000 mAh. Weight: 280 grams. Price: 55 euros.\nA battery pack that comes with a lantern has the lantern's warranty. A spare battery pack bought\non its own has a 2 year warranty.\nSP-5 folding solar panel. 5 watts. Charges a lantern through its USB-C port. Price: 24 euros.\nMB-1 mast bracket. Holds any Harbour lantern on a mast or rail. Price: 14 euros.",
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories.",
+        "[product_catalog.pdf, page 2]\nHeron Series\nThe Heron lanterns are our general purpose lanterns for the home, the garden and the campsite.\nHeron 3 (HN-3). Our best known lantern. Battery hours: 31. Weight: 420 grams. Brightness: 180\nlumens. Battery pack: BP-20. Price: 59 euros.\nHeron 2 (HN-2). The older model, sold until our stock runs out. Battery hours: 22. Weight: 450\ngrams. Brightness: 120 lumens. Battery pack: BP-20. Price: 45 euros.\nHeron Mini (HN-M). A small lantern for a bag or a bedside table. Battery hours: 12. Weight: 190\ngrams. Brightness: 90 lumens. The battery is built in and cannot be replaced. Price: 29 euros.",
+        "[product_catalog.pdf, page 5]\nField Series (FX)\nField lanterns are made for farms and stables. They are dust-proof and hang from a hook or\nstand on a flat base.\nFX-101 Field Compact. Battery hours: 30. Weight: 650 grams. Brightness: 220 lumens. Battery\npack: BP-40. Price: 79 euros.\nFX-110 Field Lantern. Battery hours: 48. Weight: 900 grams. Brightness: 300 lumens. Battery\npack: BP-60. Price: 99 euros.\nFX-111 Field Twin. Two lamp heads that can point in different directions. Battery hours: 44.\nWeight: 1,150 grams. Brightness: 2 x 250 lumens. Battery pack: BP-60. Price: 139 euros."
+      ],
+      "scores": {
+        "faithfulness": 1.0,
+        "context_precision": 0.9999999999,
+        "context_recall": 1.0,
+        "answer_relevancy": 0.942961463280779,
+        "answer_accuracy": 1.0,
+        "citation_hit": 1.0,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.9918516375972543,
+      "errors": []
+    },
+    {
+      "id": "factual_06",
+      "category": "factual",
+      "question": "How big is the yearly learning budget for employees, and who approves the spending?",
+      "history": [],
+      "reference": "Each employee has a yearly learning budget of 650 euros for courses, books and conferences, and a team lead approves the spending.",
+      "expected_sources": [
+        {
+          "filename": "company_handbook.pdf",
+          "page": 3
+        }
+      ],
+      "response": "Each employee has a yearly learning budget of 650 euros, and a team lead approves the spending (company_handbook.pdf, page 3).",
+      "searched": true,
+      "retrieved_contexts": [
+        "[company_handbook.pdf, page 3]\nWorking at Brightwater\nFull-time employees get 27 days of paid holiday each year. Up to 6 unused days can be moved to\nthe next year, and they must be used before the end of April.\nEmployees may work from home 2 days each week. Wednesday is the shared office day, when\neveryone comes in and the company pays for lunch.\nEach employee has a yearly learning budget of 650 euros for courses, books and conferences. A\nteam lead approves the spending.\nExpense reports are due on the 5th day of the next month. Reports need a receipt for every item\nabove 20 euros.\nNew employees spend their first week in the repair workshop, so that everyone knows how our\nlanterns are built.",
+        "[company_handbook.pdf, page 1]\nCompany Handbook: About Us\nWelcome to Brightwater Lantern Company. We design and repair solar lanterns for campsites, boats\nand small farms. This handbook explains how we work and what customers and employees can\nexpect from us.\nThe company was founded in 2011 by Marta Oyelaran and Jonas Pell in the harbour town of\nFennick Bay. It started in a rented boathouse with three employees. Today 84 people work here.\nOur head office is at 17 Cooper Lane, Fennick Bay. The repair workshop is next door, and the\nwarehouse is in Dunmore, 40 kilometres to the north.\nOur best known product is the Heron 3 lantern. It runs for 31 hours on a full charge and weighs 420\ngrams.",
+        "[product_catalog.pdf, page 8]\nOrdering and Delivery\nCustomers can order on our website or by phone. Orders are delivered within 2 working days in\nthe Fennick Bay region and within 4 working days elsewhere in the country.\nFree delivery. The rule for free delivery changed on 1 April 2026.\nOld rule, for orders placed until 31 March 2026: delivery is free for orders over 150 euros.\nNew rule, for orders placed from 1 April 2026: delivery is free for orders over 120 euros.\nThe date on which the order was placed decides which rule applies, not the delivery date. Below\nthe limit, delivery costs 6.50 euros.\nBulk discount. An order of 10 or more lanterns with the same code gets 10 percent off those\nlanterns, and an order of 25 or more gets 15 percent off. The bulk discount does not apply to\nbattery packs or accessories.",
+        "[company_handbook.pdf, page 2]\nOrders, Refunds and Repairs\nCustomers can return any product within 45 days of delivery. The product must be complete, but the\noriginal box is not needed.\nRefunds take 9 working days, counted from the day the returned product reaches our Dunmore\nwarehouse. The money goes back to the payment method used for the order.\nExchanges are faster than refunds. We send the replacement within 2 working days after the\ncustomer asks for an exchange, and the customer has 14 days to send the old product back.\nEvery lantern has a 6 year warranty. It covers the battery, the solar panel and the housing. It does\nnot cover damage from salt water.\nCustomers can reach the support team from Monday to Saturday, between 7:30 and 16:00.",
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories."
+      ],
+      "scores": {
+        "faithfulness": 1.0,
+        "context_precision": 0.9999999999,
+        "context_recall": 1.0,
+        "answer_relevancy": 0.9612697652951577,
+        "answer_accuracy": 1.0,
+        "citation_hit": 1.0,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.9944671093135939,
+      "errors": []
+    },
+    {
+      "id": "factual_07",
+      "category": "factual",
+      "question": "When can customers reach the support team?",
+      "history": [],
+      "reference": "Customers can reach the support team from Monday to Saturday, between 7:30 and 16:00.",
+      "expected_sources": [
+        {
+          "filename": "company_handbook.pdf",
+          "page": 2
+        }
+      ],
+      "response": "Customers can reach the support team from Monday to Saturday, between 7:30 and 16:00. (company_handbook.pdf, page 2)",
+      "searched": true,
+      "retrieved_contexts": [
+        "[company_handbook.pdf, page 2]\nOrders, Refunds and Repairs\nCustomers can return any product within 45 days of delivery. The product must be complete, but the\noriginal box is not needed.\nRefunds take 9 working days, counted from the day the returned product reaches our Dunmore\nwarehouse. The money goes back to the payment method used for the order.\nExchanges are faster than refunds. We send the replacement within 2 working days after the\ncustomer asks for an exchange, and the customer has 14 days to send the old product back.\nEvery lantern has a 6 year warranty. It covers the battery, the solar panel and the housing. It does\nnot cover damage from salt water.\nCustomers can reach the support team from Monday to Saturday, between 7:30 and 16:00.",
+        "[product_catalog.pdf, page 8]\nOrdering and Delivery\nCustomers can order on our website or by phone. Orders are delivered within 2 working days in\nthe Fennick Bay region and within 4 working days elsewhere in the country.\nFree delivery. The rule for free delivery changed on 1 April 2026.\nOld rule, for orders placed until 31 March 2026: delivery is free for orders over 150 euros.\nNew rule, for orders placed from 1 April 2026: delivery is free for orders over 120 euros.\nThe date on which the order was placed decides which rule applies, not the delivery date. Below\nthe limit, delivery costs 6.50 euros.\nBulk discount. An order of 10 or more lanterns with the same code gets 10 percent off those\nlanterns, and an order of 25 or more gets 15 percent off. The bulk discount does not apply to\nbattery packs or accessories.",
+        "[company_handbook.pdf, page 1]\nCompany Handbook: About Us\nWelcome to Brightwater Lantern Company. We design and repair solar lanterns for campsites, boats\nand small farms. This handbook explains how we work and what customers and employees can\nexpect from us.\nThe company was founded in 2011 by Marta Oyelaran and Jonas Pell in the harbour town of\nFennick Bay. It started in a rented boathouse with three employees. Today 84 people work here.\nOur head office is at 17 Cooper Lane, Fennick Bay. The repair workshop is next door, and the\nwarehouse is in Dunmore, 40 kilometres to the north.\nOur best known product is the Heron 3 lantern. It runs for 31 hours on a full charge and weighs 420\ngrams.",
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories.",
+        "[company_handbook.pdf, page 3]\nWorking at Brightwater\nFull-time employees get 27 days of paid holiday each year. Up to 6 unused days can be moved to\nthe next year, and they must be used before the end of April.\nEmployees may work from home 2 days each week. Wednesday is the shared office day, when\neveryone comes in and the company pays for lunch.\nEach employee has a yearly learning budget of 650 euros for courses, books and conferences. A\nteam lead approves the spending.\nExpense reports are due on the 5th day of the next month. Reports need a receipt for every item\nabove 20 euros.\nNew employees spend their first week in the repair workshop, so that everyone knows how our\nlanterns are built."
+      ],
+      "scores": {
+        "faithfulness": 1.0,
+        "context_precision": 0.9999999999,
+        "context_recall": 1.0,
+        "answer_relevancy": 0.9999996711462923,
+        "answer_accuracy": 1.0,
+        "citation_hit": 1.0,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.9999999530066132,
+      "errors": []
+    },
+    {
+      "id": "factual_08",
+      "category": "factual",
+      "question": "What does HX mean in a product code?",
+      "history": [],
+      "reference": "HX is the Harbour series, the lanterns made for boats.",
+      "expected_sources": [
+        {
+          "filename": "product_catalog.pdf",
+          "page": 1
+        }
+      ],
+      "response": "HX in a product code usually means a model variant, series, or special version, but the exact meaning depends on the brand or product line.\n\nIt could stand for things like:\n- High eXtreme / High X-performance\n- Special edition or hardware revision\n- Internal manufacturing or distribution code\n\nIf you give me the product brand or the full code, I can help interpret it more specifically.",
+      "searched": false,
+      "retrieved_contexts": [],
+      "scores": {
+        "answer_relevancy": 0.0,
+        "answer_accuracy": 0.25,
+        "citation_hit": 0.0,
+        "search_correct": 0.0
+      },
+      "mean_score": 0.0625,
+      "errors": []
+    },
+    {
+      "id": "factual_09",
+      "category": "factual",
+      "question": "At which brightness setting are the battery hours in the catalog measured?",
+      "history": [],
+      "reference": "Battery hours are measured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.",
+      "expected_sources": [
+        {
+          "filename": "product_catalog.pdf",
+          "page": 1
+        }
+      ],
+      "response": "The catalog says the battery hours are measured at the lowest brightness setting, so the listed battery hours are for low brightness. (product_catalog.pdf, page 1)",
+      "searched": true,
+      "retrieved_contexts": [
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories.",
+        "[product_catalog.pdf, page 3]\nHarbour Series (HX), Part 1\nHarbour lanterns are made for boats. The housing resists salt spray and is rated IP67, and every\nHarbour lantern has a hook for a mast or a cabin ceiling.\nHX-200 Harbour Basic. Battery hours: 18. Weight: 540 grams. Brightness: 200 lumens. Battery\npack: BP-40. Price: 69 euros.\nHX-202 Harbour Classic. Battery hours: 26. Weight: 610 grams. Brightness: 250 lumens. Battery\npack: BP-40. Price: 89 euros.\nHX-220 Harbour Pro. Battery hours: 40. Weight: 680 grams. Brightness: 400 lumens. It has a red\nnight mode that keeps the crew's eyes used to the dark. Battery pack: BP-42. Price: 129 euros.",
+        "[product_catalog.pdf, page 2]\nHeron Series\nThe Heron lanterns are our general purpose lanterns for the home, the garden and the campsite.\nHeron 3 (HN-3). Our best known lantern. Battery hours: 31. Weight: 420 grams. Brightness: 180\nlumens. Battery pack: BP-20. Price: 59 euros.\nHeron 2 (HN-2). The older model, sold until our stock runs out. Battery hours: 22. Weight: 450\ngrams. Brightness: 120 lumens. Battery pack: BP-20. Price: 45 euros.\nHeron Mini (HN-M). A small lantern for a bag or a bedside table. Battery hours: 12. Weight: 190\ngrams. Brightness: 90 lumens. The battery is built in and cannot be replaced. Price: 29 euros.",
+        "[product_catalog.pdf, page 6]\nCamp Series (CX)\nCamp lanterns are light enough for hiking and fold flat in a backpack.\nCX-12 Camp Light. Battery hours: 20. Weight: 260 grams. Brightness: 150 lumens. The battery is\nbuilt in. Price: 39 euros.\nCX-21 Camp Light XL. Battery hours: 28. Weight: 340 grams. Brightness: 210 lumens. The\nbattery is built in. Price: 49 euros.\nCX-120 Camp Hub. A lantern and a power bank in one, with two USB-C ports. Battery hours: 35.\nWeight: 780 grams. Brightness: 350 lumens. Battery pack: BP-42. Price: 119 euros.",
+        "[product_catalog.pdf, page 5]\nField Series (FX)\nField lanterns are made for farms and stables. They are dust-proof and hang from a hook or\nstand on a flat base.\nFX-101 Field Compact. Battery hours: 30. Weight: 650 grams. Brightness: 220 lumens. Battery\npack: BP-40. Price: 79 euros.\nFX-110 Field Lantern. Battery hours: 48. Weight: 900 grams. Brightness: 300 lumens. Battery\npack: BP-60. Price: 99 euros.\nFX-111 Field Twin. Two lamp heads that can point in different directions. Battery hours: 44.\nWeight: 1,150 grams. Brightness: 2 x 250 lumens. Battery pack: BP-60. Price: 139 euros."
+      ],
+      "scores": {
+        "faithfulness": 1.0,
+        "context_precision": 0.9999999999,
+        "context_recall": 1.0,
+        "answer_relevancy": 0.9473213660218063,
+        "answer_accuracy": 1.0,
+        "citation_hit": 1.0,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.9924744808459723,
+      "errors": []
+    },
+    {
+      "id": "factual_10",
+      "category": "factual",
+      "question": "What special mode does the HX-230 have?",
+      "history": [],
+      "reference": "The HX-230 Harbour Signal has a flashing signal mode that can be seen from up to 3 nautical miles away.",
+      "expected_sources": [
+        {
+          "filename": "product_catalog.pdf",
+          "page": 4
+        }
+      ],
+      "response": "The HX-230 has a flashing signal mode, visible from up to 3 nautical miles away (product_catalog.pdf, page 4).",
+      "searched": true,
+      "retrieved_contexts": [
+        "[product_catalog.pdf, page 4]\nHarbour Series (HX), Part 2\nHX-222 Harbour Pro Plus. Battery hours: 52. Weight: 720 grams. Brightness: 450 lumens. It has\nthe red night mode of the HX-220 and a USB-C port that can charge a phone. Battery pack:\nBP-42. Price: 159 euros.\nHX-230 Harbour Signal. Battery hours: 36. Weight: 760 grams. Brightness: 300 lumens. It has a\nflashing signal mode that can be seen from up to 3 nautical miles away. Battery pack: BP-42.\nPrice: 149 euros.\nThe HX-220, HX-222 and HX-230 all use the same battery pack. The HX-200 and HX-202 use a\nsmaller one.",
+        "[product_catalog.pdf, page 3]\nHarbour Series (HX), Part 1\nHarbour lanterns are made for boats. The housing resists salt spray and is rated IP67, and every\nHarbour lantern has a hook for a mast or a cabin ceiling.\nHX-200 Harbour Basic. Battery hours: 18. Weight: 540 grams. Brightness: 200 lumens. Battery\npack: BP-40. Price: 69 euros.\nHX-202 Harbour Classic. Battery hours: 26. Weight: 610 grams. Brightness: 250 lumens. Battery\npack: BP-40. Price: 89 euros.\nHX-220 Harbour Pro. Battery hours: 40. Weight: 680 grams. Brightness: 400 lumens. It has a red\nnight mode that keeps the crew's eyes used to the dark. Battery pack: BP-42. Price: 129 euros.",
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories.",
+        "[product_catalog.pdf, page 5]\nField Series (FX)\nField lanterns are made for farms and stables. They are dust-proof and hang from a hook or\nstand on a flat base.\nFX-101 Field Compact. Battery hours: 30. Weight: 650 grams. Brightness: 220 lumens. Battery\npack: BP-40. Price: 79 euros.\nFX-110 Field Lantern. Battery hours: 48. Weight: 900 grams. Brightness: 300 lumens. Battery\npack: BP-60. Price: 99 euros.\nFX-111 Field Twin. Two lamp heads that can point in different directions. Battery hours: 44.\nWeight: 1,150 grams. Brightness: 2 x 250 lumens. Battery pack: BP-60. Price: 139 euros.",
+        "[product_catalog.pdf, page 7]\nBatteries, Panels and Accessories\nEach lantern page names the battery pack that the lantern takes.\nBP-20 battery pack. Capacity: 2,600 mAh. Weight: 95 grams. Price: 19 euros.\nBP-40 battery pack. Capacity: 5,200 mAh. Weight: 160 grams. Price: 29 euros.\nBP-42 battery pack. Capacity: 6,800 mAh. Weight: 190 grams. Price: 39 euros.\nBP-60 battery pack. Capacity: 10,000 mAh. Weight: 280 grams. Price: 55 euros.\nA battery pack that comes with a lantern has the lantern's warranty. A spare battery pack bought\non its own has a 2 year warranty.\nSP-5 folding solar panel. 5 watts. Charges a lantern through its USB-C port. Price: 24 euros.\nMB-1 mast bracket. Holds any Harbour lantern on a mast or rail. Price: 14 euros."
+      ],
+      "scores": {
+        "faithfulness": 1.0,
+        "context_precision": 0.9999999999,
+        "context_recall": 1.0,
+        "answer_relevancy": 0.6933033972804283,
+        "answer_accuracy": 1.0,
+        "citation_hit": 1.0,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.9561861995972041,
+      "errors": []
+    },
+    {
+      "id": "factual_11",
+      "category": "factual",
+      "question": "Is delivery free for an order of 130 euros placed on 20 March 2026?",
+      "history": [],
+      "reference": "No. The order was placed before 1 April 2026, so the old rule applies: delivery is free only for orders over 150 euros. Below the limit, delivery costs 6.50 euros.",
+      "expected_sources": [
+        {
+          "filename": "product_catalog.pdf",
+          "page": 8
+        }
+      ],
+      "response": "No. For orders placed until 31 March 2026, free delivery applies only above 150 euros, and the order date decides the rule, not the delivery date (product_catalog.pdf, page 8).\n\nAn order of 130 euros placed on 20 March 2026 does not meet that threshold, so delivery would cost 6.50 euros (product_catalog.pdf, page 8).",
+      "searched": true,
+      "retrieved_contexts": [
+        "[product_catalog.pdf, page 8]\nOrdering and Delivery\nCustomers can order on our website or by phone. Orders are delivered within 2 working days in\nthe Fennick Bay region and within 4 working days elsewhere in the country.\nFree delivery. The rule for free delivery changed on 1 April 2026.\nOld rule, for orders placed until 31 March 2026: delivery is free for orders over 150 euros.\nNew rule, for orders placed from 1 April 2026: delivery is free for orders over 120 euros.\nThe date on which the order was placed decides which rule applies, not the delivery date. Below\nthe limit, delivery costs 6.50 euros.\nBulk discount. An order of 10 or more lanterns with the same code gets 10 percent off those\nlanterns, and an order of 25 or more gets 15 percent off. The bulk discount does not apply to\nbattery packs or accessories.",
+        "[company_handbook.pdf, page 2]\nOrders, Refunds and Repairs\nCustomers can return any product within 45 days of delivery. The product must be complete, but the\noriginal box is not needed.\nRefunds take 9 working days, counted from the day the returned product reaches our Dunmore\nwarehouse. The money goes back to the payment method used for the order.\nExchanges are faster than refunds. We send the replacement within 2 working days after the\ncustomer asks for an exchange, and the customer has 14 days to send the old product back.\nEvery lantern has a 6 year warranty. It covers the battery, the solar panel and the housing. It does\nnot cover damage from salt water.\nCustomers can reach the support team from Monday to Saturday, between 7:30 and 16:00.",
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories.",
+        "[product_catalog.pdf, page 3]\nHarbour Series (HX), Part 1\nHarbour lanterns are made for boats. The housing resists salt spray and is rated IP67, and every\nHarbour lantern has a hook for a mast or a cabin ceiling.\nHX-200 Harbour Basic. Battery hours: 18. Weight: 540 grams. Brightness: 200 lumens. Battery\npack: BP-40. Price: 69 euros.\nHX-202 Harbour Classic. Battery hours: 26. Weight: 610 grams. Brightness: 250 lumens. Battery\npack: BP-40. Price: 89 euros.\nHX-220 Harbour Pro. Battery hours: 40. Weight: 680 grams. Brightness: 400 lumens. It has a red\nnight mode that keeps the crew's eyes used to the dark. Battery pack: BP-42. Price: 129 euros.",
+        "[product_catalog.pdf, page 2]\nHeron Series\nThe Heron lanterns are our general purpose lanterns for the home, the garden and the campsite.\nHeron 3 (HN-3). Our best known lantern. Battery hours: 31. Weight: 420 grams. Brightness: 180\nlumens. Battery pack: BP-20. Price: 59 euros.\nHeron 2 (HN-2). The older model, sold until our stock runs out. Battery hours: 22. Weight: 450\ngrams. Brightness: 120 lumens. Battery pack: BP-20. Price: 45 euros.\nHeron Mini (HN-M). A small lantern for a bag or a bedside table. Battery hours: 12. Weight: 190\ngrams. Brightness: 90 lumens. The battery is built in and cannot be replaced. Price: 29 euros."
+      ],
+      "scores": {
+        "faithfulness": 1.0,
+        "context_precision": 0.9999999999,
+        "context_recall": 1.0,
+        "answer_relevancy": 0.858262135792455,
+        "answer_accuracy": 1.0,
+        "citation_hit": 1.0,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.9797517336703507,
+      "errors": []
+    },
+    {
+      "id": "factual_12",
+      "category": "factual",
+      "question": "How long is the warranty on a spare battery pack bought on its own?",
+      "history": [],
+      "reference": "A spare battery pack bought on its own has a 2 year warranty.",
+      "expected_sources": [
+        {
+          "filename": "product_catalog.pdf",
+          "page": 7
+        }
+      ],
+      "response": "A spare battery pack bought on its own has a 2 year warranty. (product_catalog.pdf, page 7)",
+      "searched": true,
+      "retrieved_contexts": [
+        "[product_catalog.pdf, page 7]\nBatteries, Panels and Accessories\nEach lantern page names the battery pack that the lantern takes.\nBP-20 battery pack. Capacity: 2,600 mAh. Weight: 95 grams. Price: 19 euros.\nBP-40 battery pack. Capacity: 5,200 mAh. Weight: 160 grams. Price: 29 euros.\nBP-42 battery pack. Capacity: 6,800 mAh. Weight: 190 grams. Price: 39 euros.\nBP-60 battery pack. Capacity: 10,000 mAh. Weight: 280 grams. Price: 55 euros.\nA battery pack that comes with a lantern has the lantern's warranty. A spare battery pack bought\non its own has a 2 year warranty.\nSP-5 folding solar panel. 5 watts. Charges a lantern through its USB-C port. Price: 24 euros.\nMB-1 mast bracket. Holds any Harbour lantern on a mast or rail. Price: 14 euros.",
+        "[company_handbook.pdf, page 2]\nOrders, Refunds and Repairs\nCustomers can return any product within 45 days of delivery. The product must be complete, but the\noriginal box is not needed.\nRefunds take 9 working days, counted from the day the returned product reaches our Dunmore\nwarehouse. The money goes back to the payment method used for the order.\nExchanges are faster than refunds. We send the replacement within 2 working days after the\ncustomer asks for an exchange, and the customer has 14 days to send the old product back.\nEvery lantern has a 6 year warranty. It covers the battery, the solar panel and the housing. It does\nnot cover damage from salt water.\nCustomers can reach the support team from Monday to Saturday, between 7:30 and 16:00.",
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories.",
+        "[product_catalog.pdf, page 8]\nOrdering and Delivery\nCustomers can order on our website or by phone. Orders are delivered within 2 working days in\nthe Fennick Bay region and within 4 working days elsewhere in the country.\nFree delivery. The rule for free delivery changed on 1 April 2026.\nOld rule, for orders placed until 31 March 2026: delivery is free for orders over 150 euros.\nNew rule, for orders placed from 1 April 2026: delivery is free for orders over 120 euros.\nThe date on which the order was placed decides which rule applies, not the delivery date. Below\nthe limit, delivery costs 6.50 euros.\nBulk discount. An order of 10 or more lanterns with the same code gets 10 percent off those\nlanterns, and an order of 25 or more gets 15 percent off. The bulk discount does not apply to\nbattery packs or accessories.",
+        "[product_catalog.pdf, page 2]\nHeron Series\nThe Heron lanterns are our general purpose lanterns for the home, the garden and the campsite.\nHeron 3 (HN-3). Our best known lantern. Battery hours: 31. Weight: 420 grams. Brightness: 180\nlumens. Battery pack: BP-20. Price: 59 euros.\nHeron 2 (HN-2). The older model, sold until our stock runs out. Battery hours: 22. Weight: 450\ngrams. Brightness: 120 lumens. Battery pack: BP-20. Price: 45 euros.\nHeron Mini (HN-M). A small lantern for a bag or a bedside table. Battery hours: 12. Weight: 190\ngrams. Brightness: 90 lumens. The battery is built in and cannot be replaced. Price: 29 euros."
+      ],
+      "scores": {
+        "faithfulness": 1.0,
+        "context_precision": 0.9999999999,
+        "context_recall": 1.0,
+        "answer_relevancy": 0.9723172910504617,
+        "answer_accuracy": 1.0,
+        "citation_hit": 1.0,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.9960453272786374,
+      "errors": []
+    },
+    {
+      "id": "exact_01",
+      "category": "exact",
+      "question": "How many lumens does the HX-202 give?",
+      "history": [],
+      "reference": "The HX-202 Harbour Classic gives 250 lumens.",
+      "expected_sources": [
+        {
+          "filename": "product_catalog.pdf",
+          "page": 3
+        }
+      ],
+      "response": "The HX-202 gives 250 lumens (product_catalog.pdf, page 3).",
+      "searched": true,
+      "retrieved_contexts": [
+        "[product_catalog.pdf, page 3]\nHarbour Series (HX), Part 1\nHarbour lanterns are made for boats. The housing resists salt spray and is rated IP67, and every\nHarbour lantern has a hook for a mast or a cabin ceiling.\nHX-200 Harbour Basic. Battery hours: 18. Weight: 540 grams. Brightness: 200 lumens. Battery\npack: BP-40. Price: 69 euros.\nHX-202 Harbour Classic. Battery hours: 26. Weight: 610 grams. Brightness: 250 lumens. Battery\npack: BP-40. Price: 89 euros.\nHX-220 Harbour Pro. Battery hours: 40. Weight: 680 grams. Brightness: 400 lumens. It has a red\nnight mode that keeps the crew's eyes used to the dark. Battery pack: BP-42. Price: 129 euros.",
+        "[product_catalog.pdf, page 4]\nHarbour Series (HX), Part 2\nHX-222 Harbour Pro Plus. Battery hours: 52. Weight: 720 grams. Brightness: 450 lumens. It has\nthe red night mode of the HX-220 and a USB-C port that can charge a phone. Battery pack:\nBP-42. Price: 159 euros.\nHX-230 Harbour Signal. Battery hours: 36. Weight: 760 grams. Brightness: 300 lumens. It has a\nflashing signal mode that can be seen from up to 3 nautical miles away. Battery pack: BP-42.\nPrice: 149 euros.\nThe HX-220, HX-222 and HX-230 all use the same battery pack. The HX-200 and HX-202 use a\nsmaller one.",
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories.",
+        "[product_catalog.pdf, page 5]\nField Series (FX)\nField lanterns are made for farms and stables. They are dust-proof and hang from a hook or\nstand on a flat base.\nFX-101 Field Compact. Battery hours: 30. Weight: 650 grams. Brightness: 220 lumens. Battery\npack: BP-40. Price: 79 euros.\nFX-110 Field Lantern. Battery hours: 48. Weight: 900 grams. Brightness: 300 lumens. Battery\npack: BP-60. Price: 99 euros.\nFX-111 Field Twin. Two lamp heads that can point in different directions. Battery hours: 44.\nWeight: 1,150 grams. Brightness: 2 x 250 lumens. Battery pack: BP-60. Price: 139 euros.",
+        "[product_catalog.pdf, page 6]\nCamp Series (CX)\nCamp lanterns are light enough for hiking and fold flat in a backpack.\nCX-12 Camp Light. Battery hours: 20. Weight: 260 grams. Brightness: 150 lumens. The battery is\nbuilt in. Price: 39 euros.\nCX-21 Camp Light XL. Battery hours: 28. Weight: 340 grams. Brightness: 210 lumens. The\nbattery is built in. Price: 49 euros.\nCX-120 Camp Hub. A lantern and a power bank in one, with two USB-C ports. Battery hours: 35.\nWeight: 780 grams. Brightness: 350 lumens. Battery pack: BP-42. Price: 119 euros."
+      ],
+      "scores": {
+        "faithfulness": 1.0,
+        "context_precision": 0.9999999999,
+        "context_recall": 1.0,
+        "answer_relevancy": 0.9999996301371995,
+        "answer_accuracy": 1.0,
+        "citation_hit": 1.0,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.9999999471481713,
+      "errors": []
+    },
+    {
+      "id": "exact_02",
+      "category": "exact",
+      "question": "How much does the HX-220 weigh?",
+      "history": [],
+      "reference": "The HX-220 Harbour Pro weighs 680 grams.",
+      "expected_sources": [
+        {
+          "filename": "product_catalog.pdf",
+          "page": 3
+        }
+      ],
+      "response": "The HX-220 weighs 680 grams (product_catalog.pdf, page 3).",
+      "searched": true,
+      "retrieved_contexts": [
+        "[product_catalog.pdf, page 3]\nHarbour Series (HX), Part 1\nHarbour lanterns are made for boats. The housing resists salt spray and is rated IP67, and every\nHarbour lantern has a hook for a mast or a cabin ceiling.\nHX-200 Harbour Basic. Battery hours: 18. Weight: 540 grams. Brightness: 200 lumens. Battery\npack: BP-40. Price: 69 euros.\nHX-202 Harbour Classic. Battery hours: 26. Weight: 610 grams. Brightness: 250 lumens. Battery\npack: BP-40. Price: 89 euros.\nHX-220 Harbour Pro. Battery hours: 40. Weight: 680 grams. Brightness: 400 lumens. It has a red\nnight mode that keeps the crew's eyes used to the dark. Battery pack: BP-42. Price: 129 euros.",
+        "[product_catalog.pdf, page 4]\nHarbour Series (HX), Part 2\nHX-222 Harbour Pro Plus. Battery hours: 52. Weight: 720 grams. Brightness: 450 lumens. It has\nthe red night mode of the HX-220 and a USB-C port that can charge a phone. Battery pack:\nBP-42. Price: 159 euros.\nHX-230 Harbour Signal. Battery hours: 36. Weight: 760 grams. Brightness: 300 lumens. It has a\nflashing signal mode that can be seen from up to 3 nautical miles away. Battery pack: BP-42.\nPrice: 149 euros.\nThe HX-220, HX-222 and HX-230 all use the same battery pack. The HX-200 and HX-202 use a\nsmaller one.",
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories.",
+        "[product_catalog.pdf, page 5]\nField Series (FX)\nField lanterns are made for farms and stables. They are dust-proof and hang from a hook or\nstand on a flat base.\nFX-101 Field Compact. Battery hours: 30. Weight: 650 grams. Brightness: 220 lumens. Battery\npack: BP-40. Price: 79 euros.\nFX-110 Field Lantern. Battery hours: 48. Weight: 900 grams. Brightness: 300 lumens. Battery\npack: BP-60. Price: 99 euros.\nFX-111 Field Twin. Two lamp heads that can point in different directions. Battery hours: 44.\nWeight: 1,150 grams. Brightness: 2 x 250 lumens. Battery pack: BP-60. Price: 139 euros.",
+        "[product_catalog.pdf, page 7]\nBatteries, Panels and Accessories\nEach lantern page names the battery pack that the lantern takes.\nBP-20 battery pack. Capacity: 2,600 mAh. Weight: 95 grams. Price: 19 euros.\nBP-40 battery pack. Capacity: 5,200 mAh. Weight: 160 grams. Price: 29 euros.\nBP-42 battery pack. Capacity: 6,800 mAh. Weight: 190 grams. Price: 39 euros.\nBP-60 battery pack. Capacity: 10,000 mAh. Weight: 280 grams. Price: 55 euros.\nA battery pack that comes with a lantern has the lantern's warranty. A spare battery pack bought\non its own has a 2 year warranty.\nSP-5 folding solar panel. 5 watts. Charges a lantern through its USB-C port. Price: 24 euros.\nMB-1 mast bracket. Holds any Harbour lantern on a mast or rail. Price: 14 euros."
+      ],
+      "scores": {
+        "faithfulness": 1.0,
+        "context_precision": 0.9999999999,
+        "context_recall": 1.0,
+        "answer_relevancy": 0.999999553260975,
+        "answer_accuracy": 1.0,
+        "citation_hit": 1.0,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.9999999361658535,
+      "errors": []
+    },
+    {
+      "id": "exact_03",
+      "category": "exact",
+      "question": "How many battery hours does the HX-222 have?",
+      "history": [],
+      "reference": "The HX-222 Harbour Pro Plus has 52 battery hours.",
+      "expected_sources": [
+        {
+          "filename": "product_catalog.pdf",
+          "page": 4
+        }
+      ],
+      "response": "The HX-222 has 52 battery hours. (product_catalog.pdf, page 4)",
+      "searched": true,
+      "retrieved_contexts": [
+        "[product_catalog.pdf, page 4]\nHarbour Series (HX), Part 2\nHX-222 Harbour Pro Plus. Battery hours: 52. Weight: 720 grams. Brightness: 450 lumens. It has\nthe red night mode of the HX-220 and a USB-C port that can charge a phone. Battery pack:\nBP-42. Price: 159 euros.\nHX-230 Harbour Signal. Battery hours: 36. Weight: 760 grams. Brightness: 300 lumens. It has a\nflashing signal mode that can be seen from up to 3 nautical miles away. Battery pack: BP-42.\nPrice: 149 euros.\nThe HX-220, HX-222 and HX-230 all use the same battery pack. The HX-200 and HX-202 use a\nsmaller one.",
+        "[product_catalog.pdf, page 3]\nHarbour Series (HX), Part 1\nHarbour lanterns are made for boats. The housing resists salt spray and is rated IP67, and every\nHarbour lantern has a hook for a mast or a cabin ceiling.\nHX-200 Harbour Basic. Battery hours: 18. Weight: 540 grams. Brightness: 200 lumens. Battery\npack: BP-40. Price: 69 euros.\nHX-202 Harbour Classic. Battery hours: 26. Weight: 610 grams. Brightness: 250 lumens. Battery\npack: BP-40. Price: 89 euros.\nHX-220 Harbour Pro. Battery hours: 40. Weight: 680 grams. Brightness: 400 lumens. It has a red\nnight mode that keeps the crew's eyes used to the dark. Battery pack: BP-42. Price: 129 euros.",
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories.",
+        "[product_catalog.pdf, page 6]\nCamp Series (CX)\nCamp lanterns are light enough for hiking and fold flat in a backpack.\nCX-12 Camp Light. Battery hours: 20. Weight: 260 grams. Brightness: 150 lumens. The battery is\nbuilt in. Price: 39 euros.\nCX-21 Camp Light XL. Battery hours: 28. Weight: 340 grams. Brightness: 210 lumens. The\nbattery is built in. Price: 49 euros.\nCX-120 Camp Hub. A lantern and a power bank in one, with two USB-C ports. Battery hours: 35.\nWeight: 780 grams. Brightness: 350 lumens. Battery pack: BP-42. Price: 119 euros.",
+        "[product_catalog.pdf, page 2]\nHeron Series\nThe Heron lanterns are our general purpose lanterns for the home, the garden and the campsite.\nHeron 3 (HN-3). Our best known lantern. Battery hours: 31. Weight: 420 grams. Brightness: 180\nlumens. Battery pack: BP-20. Price: 59 euros.\nHeron 2 (HN-2). The older model, sold until our stock runs out. Battery hours: 22. Weight: 450\ngrams. Brightness: 120 lumens. Battery pack: BP-20. Price: 45 euros.\nHeron Mini (HN-M). A small lantern for a bag or a bedside table. Battery hours: 12. Weight: 190\ngrams. Brightness: 90 lumens. The battery is built in and cannot be replaced. Price: 29 euros."
+      ],
+      "scores": {
+        "faithfulness": 1.0,
+        "context_precision": 0.9999999999,
+        "context_recall": 1.0,
+        "answer_relevancy": 0.9999995686044437,
+        "answer_accuracy": 1.0,
+        "citation_hit": 1.0,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.9999999383577777,
+      "errors": []
+    },
+    {
+      "id": "exact_04",
+      "category": "exact",
+      "question": "What is the capacity of the BP-60 battery pack?",
+      "history": [],
+      "reference": "The BP-60 battery pack has a capacity of 10,000 mAh.",
+      "expected_sources": [
+        {
+          "filename": "product_catalog.pdf",
+          "page": 7
+        }
+      ],
+      "response": "The BP-60 battery pack has a capacity of 10,000 mAh (product_catalog.pdf, page 7).",
+      "searched": true,
+      "retrieved_contexts": [
+        "[product_catalog.pdf, page 7]\nBatteries, Panels and Accessories\nEach lantern page names the battery pack that the lantern takes.\nBP-20 battery pack. Capacity: 2,600 mAh. Weight: 95 grams. Price: 19 euros.\nBP-40 battery pack. Capacity: 5,200 mAh. Weight: 160 grams. Price: 29 euros.\nBP-42 battery pack. Capacity: 6,800 mAh. Weight: 190 grams. Price: 39 euros.\nBP-60 battery pack. Capacity: 10,000 mAh. Weight: 280 grams. Price: 55 euros.\nA battery pack that comes with a lantern has the lantern's warranty. A spare battery pack bought\non its own has a 2 year warranty.\nSP-5 folding solar panel. 5 watts. Charges a lantern through its USB-C port. Price: 24 euros.\nMB-1 mast bracket. Holds any Harbour lantern on a mast or rail. Price: 14 euros.",
+        "[product_catalog.pdf, page 5]\nField Series (FX)\nField lanterns are made for farms and stables. They are dust-proof and hang from a hook or\nstand on a flat base.\nFX-101 Field Compact. Battery hours: 30. Weight: 650 grams. Brightness: 220 lumens. Battery\npack: BP-40. Price: 79 euros.\nFX-110 Field Lantern. Battery hours: 48. Weight: 900 grams. Brightness: 300 lumens. Battery\npack: BP-60. Price: 99 euros.\nFX-111 Field Twin. Two lamp heads that can point in different directions. Battery hours: 44.\nWeight: 1,150 grams. Brightness: 2 x 250 lumens. Battery pack: BP-60. Price: 139 euros.",
+        "[product_catalog.pdf, page 3]\nHarbour Series (HX), Part 1\nHarbour lanterns are made for boats. The housing resists salt spray and is rated IP67, and every\nHarbour lantern has a hook for a mast or a cabin ceiling.\nHX-200 Harbour Basic. Battery hours: 18. Weight: 540 grams. Brightness: 200 lumens. Battery\npack: BP-40. Price: 69 euros.\nHX-202 Harbour Classic. Battery hours: 26. Weight: 610 grams. Brightness: 250 lumens. Battery\npack: BP-40. Price: 89 euros.\nHX-220 Harbour Pro. Battery hours: 40. Weight: 680 grams. Brightness: 400 lumens. It has a red\nnight mode that keeps the crew's eyes used to the dark. Battery pack: BP-42. Price: 129 euros.",
+        "[product_catalog.pdf, page 2]\nHeron Series\nThe Heron lanterns are our general purpose lanterns for the home, the garden and the campsite.\nHeron 3 (HN-3). Our best known lantern. Battery hours: 31. Weight: 420 grams. Brightness: 180\nlumens. Battery pack: BP-20. Price: 59 euros.\nHeron 2 (HN-2). The older model, sold until our stock runs out. Battery hours: 22. Weight: 450\ngrams. Brightness: 120 lumens. Battery pack: BP-20. Price: 45 euros.\nHeron Mini (HN-M). A small lantern for a bag or a bedside table. Battery hours: 12. Weight: 190\ngrams. Brightness: 90 lumens. The battery is built in and cannot be replaced. Price: 29 euros.",
+        "[product_catalog.pdf, page 4]\nHarbour Series (HX), Part 2\nHX-222 Harbour Pro Plus. Battery hours: 52. Weight: 720 grams. Brightness: 450 lumens. It has\nthe red night mode of the HX-220 and a USB-C port that can charge a phone. Battery pack:\nBP-42. Price: 159 euros.\nHX-230 Harbour Signal. Battery hours: 36. Weight: 760 grams. Brightness: 300 lumens. It has a\nflashing signal mode that can be seen from up to 3 nautical miles away. Battery pack: BP-42.\nPrice: 149 euros.\nThe HX-220, HX-222 and HX-230 all use the same battery pack. The HX-200 and HX-202 use a\nsmaller one."
+      ],
+      "scores": {
+        "faithfulness": 1.0,
+        "context_precision": 0.9999999999,
+        "context_recall": 1.0,
+        "answer_relevancy": 0.9999995973305134,
+        "answer_accuracy": 1.0,
+        "citation_hit": 1.0,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.9999999424615018,
+      "errors": []
+    },
+    {
+      "id": "exact_05",
+      "category": "exact",
+      "question": "What is the price of the FX-101?",
+      "history": [],
+      "reference": "The FX-101 Field Compact costs 79 euros.",
+      "expected_sources": [
+        {
+          "filename": "product_catalog.pdf",
+          "page": 5
+        }
+      ],
+      "response": "The FX-101 costs 79 euros (product_catalog.pdf, page 5).",
+      "searched": true,
+      "retrieved_contexts": [
+        "[product_catalog.pdf, page 5]\nField Series (FX)\nField lanterns are made for farms and stables. They are dust-proof and hang from a hook or\nstand on a flat base.\nFX-101 Field Compact. Battery hours: 30. Weight: 650 grams. Brightness: 220 lumens. Battery\npack: BP-40. Price: 79 euros.\nFX-110 Field Lantern. Battery hours: 48. Weight: 900 grams. Brightness: 300 lumens. Battery\npack: BP-60. Price: 99 euros.\nFX-111 Field Twin. Two lamp heads that can point in different directions. Battery hours: 44.\nWeight: 1,150 grams. Brightness: 2 x 250 lumens. Battery pack: BP-60. Price: 139 euros.",
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories.",
+        "[product_catalog.pdf, page 6]\nCamp Series (CX)\nCamp lanterns are light enough for hiking and fold flat in a backpack.\nCX-12 Camp Light. Battery hours: 20. Weight: 260 grams. Brightness: 150 lumens. The battery is\nbuilt in. Price: 39 euros.\nCX-21 Camp Light XL. Battery hours: 28. Weight: 340 grams. Brightness: 210 lumens. The\nbattery is built in. Price: 49 euros.\nCX-120 Camp Hub. A lantern and a power bank in one, with two USB-C ports. Battery hours: 35.\nWeight: 780 grams. Brightness: 350 lumens. Battery pack: BP-42. Price: 119 euros.",
+        "[product_catalog.pdf, page 7]\nBatteries, Panels and Accessories\nEach lantern page names the battery pack that the lantern takes.\nBP-20 battery pack. Capacity: 2,600 mAh. Weight: 95 grams. Price: 19 euros.\nBP-40 battery pack. Capacity: 5,200 mAh. Weight: 160 grams. Price: 29 euros.\nBP-42 battery pack. Capacity: 6,800 mAh. Weight: 190 grams. Price: 39 euros.\nBP-60 battery pack. Capacity: 10,000 mAh. Weight: 280 grams. Price: 55 euros.\nA battery pack that comes with a lantern has the lantern's warranty. A spare battery pack bought\non its own has a 2 year warranty.\nSP-5 folding solar panel. 5 watts. Charges a lantern through its USB-C port. Price: 24 euros.\nMB-1 mast bracket. Holds any Harbour lantern on a mast or rail. Price: 14 euros.",
+        "[product_catalog.pdf, page 4]\nHarbour Series (HX), Part 2\nHX-222 Harbour Pro Plus. Battery hours: 52. Weight: 720 grams. Brightness: 450 lumens. It has\nthe red night mode of the HX-220 and a USB-C port that can charge a phone. Battery pack:\nBP-42. Price: 159 euros.\nHX-230 Harbour Signal. Battery hours: 36. Weight: 760 grams. Brightness: 300 lumens. It has a\nflashing signal mode that can be seen from up to 3 nautical miles away. Battery pack: BP-42.\nPrice: 149 euros.\nThe HX-220, HX-222 and HX-230 all use the same battery pack. The HX-200 and HX-202 use a\nsmaller one."
+      ],
+      "scores": {
+        "faithfulness": 1.0,
+        "context_precision": 0.9999999999,
+        "context_recall": 1.0,
+        "answer_relevancy": 0.9490134334374751,
+        "answer_accuracy": 1.0,
+        "citation_hit": 1.0,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.9927162047624964,
+      "errors": []
+    },
+    {
+      "id": "exact_06",
+      "category": "exact",
+      "question": "Which battery pack does the CX-120 use?",
+      "history": [],
+      "reference": "The CX-120 Camp Hub uses the BP-42 battery pack.",
+      "expected_sources": [
+        {
+          "filename": "product_catalog.pdf",
+          "page": 6
+        }
+      ],
+      "response": "The CX-120 uses the BP-42 battery pack. (product_catalog.pdf, page 6)",
+      "searched": true,
+      "retrieved_contexts": [
+        "[product_catalog.pdf, page 6]\nCamp Series (CX)\nCamp lanterns are light enough for hiking and fold flat in a backpack.\nCX-12 Camp Light. Battery hours: 20. Weight: 260 grams. Brightness: 150 lumens. The battery is\nbuilt in. Price: 39 euros.\nCX-21 Camp Light XL. Battery hours: 28. Weight: 340 grams. Brightness: 210 lumens. The\nbattery is built in. Price: 49 euros.\nCX-120 Camp Hub. A lantern and a power bank in one, with two USB-C ports. Battery hours: 35.\nWeight: 780 grams. Brightness: 350 lumens. Battery pack: BP-42. Price: 119 euros.",
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories.",
+        "[product_catalog.pdf, page 7]\nBatteries, Panels and Accessories\nEach lantern page names the battery pack that the lantern takes.\nBP-20 battery pack. Capacity: 2,600 mAh. Weight: 95 grams. Price: 19 euros.\nBP-40 battery pack. Capacity: 5,200 mAh. Weight: 160 grams. Price: 29 euros.\nBP-42 battery pack. Capacity: 6,800 mAh. Weight: 190 grams. Price: 39 euros.\nBP-60 battery pack. Capacity: 10,000 mAh. Weight: 280 grams. Price: 55 euros.\nA battery pack that comes with a lantern has the lantern's warranty. A spare battery pack bought\non its own has a 2 year warranty.\nSP-5 folding solar panel. 5 watts. Charges a lantern through its USB-C port. Price: 24 euros.\nMB-1 mast bracket. Holds any Harbour lantern on a mast or rail. Price: 14 euros.",
+        "[product_catalog.pdf, page 5]\nField Series (FX)\nField lanterns are made for farms and stables. They are dust-proof and hang from a hook or\nstand on a flat base.\nFX-101 Field Compact. Battery hours: 30. Weight: 650 grams. Brightness: 220 lumens. Battery\npack: BP-40. Price: 79 euros.\nFX-110 Field Lantern. Battery hours: 48. Weight: 900 grams. Brightness: 300 lumens. Battery\npack: BP-60. Price: 99 euros.\nFX-111 Field Twin. Two lamp heads that can point in different directions. Battery hours: 44.\nWeight: 1,150 grams. Brightness: 2 x 250 lumens. Battery pack: BP-60. Price: 139 euros.",
+        "[product_catalog.pdf, page 4]\nHarbour Series (HX), Part 2\nHX-222 Harbour Pro Plus. Battery hours: 52. Weight: 720 grams. Brightness: 450 lumens. It has\nthe red night mode of the HX-220 and a USB-C port that can charge a phone. Battery pack:\nBP-42. Price: 159 euros.\nHX-230 Harbour Signal. Battery hours: 36. Weight: 760 grams. Brightness: 300 lumens. It has a\nflashing signal mode that can be seen from up to 3 nautical miles away. Battery pack: BP-42.\nPrice: 149 euros.\nThe HX-220, HX-222 and HX-230 all use the same battery pack. The HX-200 and HX-202 use a\nsmaller one."
+      ],
+      "scores": {
+        "faithfulness": 1.0,
+        "context_precision": 0.8333333332916666,
+        "context_recall": 1.0,
+        "answer_relevancy": 0.9928451564464948,
+        "answer_accuracy": 1.0,
+        "citation_hit": 1.0,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.9751683556768802,
+      "errors": []
+    },
+    {
+      "id": "multi_part_01",
+      "category": "multi_part",
+      "question": "How much does a replacement battery pack for the HX-220 cost?",
+      "history": [],
+      "reference": "The HX-220 uses the BP-42 battery pack, which costs 39 euros.",
+      "expected_sources": [
+        {
+          "filename": "product_catalog.pdf",
+          "page": 3
+        },
+        {
+          "filename": "product_catalog.pdf",
+          "page": 7
+        }
+      ],
+      "response": "The replacement battery pack for the HX-220 is the BP-42, and it costs 39 euros (product_catalog.pdf, page 7).",
+      "searched": true,
+      "retrieved_contexts": [
+        "[product_catalog.pdf, page 3]\nHarbour Series (HX), Part 1\nHarbour lanterns are made for boats. The housing resists salt spray and is rated IP67, and every\nHarbour lantern has a hook for a mast or a cabin ceiling.\nHX-200 Harbour Basic. Battery hours: 18. Weight: 540 grams. Brightness: 200 lumens. Battery\npack: BP-40. Price: 69 euros.\nHX-202 Harbour Classic. Battery hours: 26. Weight: 610 grams. Brightness: 250 lumens. Battery\npack: BP-40. Price: 89 euros.\nHX-220 Harbour Pro. Battery hours: 40. Weight: 680 grams. Brightness: 400 lumens. It has a red\nnight mode that keeps the crew's eyes used to the dark. Battery pack: BP-42. Price: 129 euros.",
+        "[product_catalog.pdf, page 4]\nHarbour Series (HX), Part 2\nHX-222 Harbour Pro Plus. Battery hours: 52. Weight: 720 grams. Brightness: 450 lumens. It has\nthe red night mode of the HX-220 and a USB-C port that can charge a phone. Battery pack:\nBP-42. Price: 159 euros.\nHX-230 Harbour Signal. Battery hours: 36. Weight: 760 grams. Brightness: 300 lumens. It has a\nflashing signal mode that can be seen from up to 3 nautical miles away. Battery pack: BP-42.\nPrice: 149 euros.\nThe HX-220, HX-222 and HX-230 all use the same battery pack. The HX-200 and HX-202 use a\nsmaller one.",
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories.",
+        "[product_catalog.pdf, page 7]\nBatteries, Panels and Accessories\nEach lantern page names the battery pack that the lantern takes.\nBP-20 battery pack. Capacity: 2,600 mAh. Weight: 95 grams. Price: 19 euros.\nBP-40 battery pack. Capacity: 5,200 mAh. Weight: 160 grams. Price: 29 euros.\nBP-42 battery pack. Capacity: 6,800 mAh. Weight: 190 grams. Price: 39 euros.\nBP-60 battery pack. Capacity: 10,000 mAh. Weight: 280 grams. Price: 55 euros.\nA battery pack that comes with a lantern has the lantern's warranty. A spare battery pack bought\non its own has a 2 year warranty.\nSP-5 folding solar panel. 5 watts. Charges a lantern through its USB-C port. Price: 24 euros.\nMB-1 mast bracket. Holds any Harbour lantern on a mast or rail. Price: 14 euros.",
+        "[product_catalog.pdf, page 2]\nHeron Series\nThe Heron lanterns are our general purpose lanterns for the home, the garden and the campsite.\nHeron 3 (HN-3). Our best known lantern. Battery hours: 31. Weight: 420 grams. Brightness: 180\nlumens. Battery pack: BP-20. Price: 59 euros.\nHeron 2 (HN-2). The older model, sold until our stock runs out. Battery hours: 22. Weight: 450\ngrams. Brightness: 120 lumens. Battery pack: BP-20. Price: 45 euros.\nHeron Mini (HN-M). A small lantern for a bag or a bedside table. Battery hours: 12. Weight: 190\ngrams. Brightness: 90 lumens. The battery is built in and cannot be replaced. Price: 29 euros."
+      ],
+      "scores": {
+        "faithfulness": 1.0,
+        "context_precision": 0.249999999975,
+        "context_recall": 1.0,
+        "answer_relevancy": 0.9594372186118666,
+        "answer_accuracy": 1.0,
+        "citation_hit": 0.0,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.7442053169409809,
+      "errors": []
+    },
+    {
+      "id": "multi_part_02",
+      "category": "multi_part",
+      "question": "How many more battery hours does the FX-110 have than the HX-220?",
+      "history": [],
+      "reference": "The FX-110 has 48 battery hours and the HX-220 has 40, so the FX-110 has 8 hours more.",
+      "expected_sources": [
+        {
+          "filename": "product_catalog.pdf",
+          "page": 5
+        },
+        {
+          "filename": "product_catalog.pdf",
+          "page": 3
+        }
+      ],
+      "response": "FX-110 has 8 more battery hours than HX-220. (product_catalog.pdf, page 5; product_catalog.pdf, page 3)",
+      "searched": true,
+      "retrieved_contexts": [
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories.",
+        "[product_catalog.pdf, page 5]\nField Series (FX)\nField lanterns are made for farms and stables. They are dust-proof and hang from a hook or\nstand on a flat base.\nFX-101 Field Compact. Battery hours: 30. Weight: 650 grams. Brightness: 220 lumens. Battery\npack: BP-40. Price: 79 euros.\nFX-110 Field Lantern. Battery hours: 48. Weight: 900 grams. Brightness: 300 lumens. Battery\npack: BP-60. Price: 99 euros.\nFX-111 Field Twin. Two lamp heads that can point in different directions. Battery hours: 44.\nWeight: 1,150 grams. Brightness: 2 x 250 lumens. Battery pack: BP-60. Price: 139 euros.",
+        "[product_catalog.pdf, page 3]\nHarbour Series (HX), Part 1\nHarbour lanterns are made for boats. The housing resists salt spray and is rated IP67, and every\nHarbour lantern has a hook for a mast or a cabin ceiling.\nHX-200 Harbour Basic. Battery hours: 18. Weight: 540 grams. Brightness: 200 lumens. Battery\npack: BP-40. Price: 69 euros.\nHX-202 Harbour Classic. Battery hours: 26. Weight: 610 grams. Brightness: 250 lumens. Battery\npack: BP-40. Price: 89 euros.\nHX-220 Harbour Pro. Battery hours: 40. Weight: 680 grams. Brightness: 400 lumens. It has a red\nnight mode that keeps the crew's eyes used to the dark. Battery pack: BP-42. Price: 129 euros.",
+        "[product_catalog.pdf, page 4]\nHarbour Series (HX), Part 2\nHX-222 Harbour Pro Plus. Battery hours: 52. Weight: 720 grams. Brightness: 450 lumens. It has\nthe red night mode of the HX-220 and a USB-C port that can charge a phone. Battery pack:\nBP-42. Price: 159 euros.\nHX-230 Harbour Signal. Battery hours: 36. Weight: 760 grams. Brightness: 300 lumens. It has a\nflashing signal mode that can be seen from up to 3 nautical miles away. Battery pack: BP-42.\nPrice: 149 euros.\nThe HX-220, HX-222 and HX-230 all use the same battery pack. The HX-200 and HX-202 use a\nsmaller one.",
+        "[product_catalog.pdf, page 6]\nCamp Series (CX)\nCamp lanterns are light enough for hiking and fold flat in a backpack.\nCX-12 Camp Light. Battery hours: 20. Weight: 260 grams. Brightness: 150 lumens. The battery is\nbuilt in. Price: 39 euros.\nCX-21 Camp Light XL. Battery hours: 28. Weight: 340 grams. Brightness: 210 lumens. The\nbattery is built in. Price: 49 euros.\nCX-120 Camp Hub. A lantern and a power bank in one, with two USB-C ports. Battery hours: 35.\nWeight: 780 grams. Brightness: 350 lumens. Battery pack: BP-42. Price: 119 euros."
+      ],
+      "scores": {
+        "faithfulness": 1.0,
+        "context_precision": 0.0,
+        "context_recall": 1.0,
+        "answer_relevancy": 0.991426818586726,
+        "answer_accuracy": 1.0,
+        "citation_hit": 1.0,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.8559181169409609,
+      "errors": []
+    },
+    {
+      "id": "multi_part_03",
+      "category": "multi_part",
+      "question": "What do 10 HX-202 lanterns cost in one order, with the bulk discount?",
+      "history": [],
+      "reference": "One HX-202 costs 89 euros, so 10 cost 890 euros. An order of 10 or more lanterns with the same code gets 10 percent off, so the price is 801 euros.",
+      "expected_sources": [
+        {
+          "filename": "product_catalog.pdf",
+          "page": 3
+        },
+        {
+          "filename": "product_catalog.pdf",
+          "page": 8
+        }
+      ],
+      "response": "10 HX-202 lanterns cost 801.00 euros in one order with the bulk discount applied.\n\nCalculation:\n89 euros each × 10 = 890 euros\n10% bulk discount = 89 euros off\nTotal = 801 euros\n\nSource: product_catalog.pdf, page 3 and page 8",
+      "searched": true,
+      "retrieved_contexts": [
+        "[product_catalog.pdf, page 8]\nOrdering and Delivery\nCustomers can order on our website or by phone. Orders are delivered within 2 working days in\nthe Fennick Bay region and within 4 working days elsewhere in the country.\nFree delivery. The rule for free delivery changed on 1 April 2026.\nOld rule, for orders placed until 31 March 2026: delivery is free for orders over 150 euros.\nNew rule, for orders placed from 1 April 2026: delivery is free for orders over 120 euros.\nThe date on which the order was placed decides which rule applies, not the delivery date. Below\nthe limit, delivery costs 6.50 euros.\nBulk discount. An order of 10 or more lanterns with the same code gets 10 percent off those\nlanterns, and an order of 25 or more gets 15 percent off. The bulk discount does not apply to\nbattery packs or accessories.",
+        "[product_catalog.pdf, page 3]\nHarbour Series (HX), Part 1\nHarbour lanterns are made for boats. The housing resists salt spray and is rated IP67, and every\nHarbour lantern has a hook for a mast or a cabin ceiling.\nHX-200 Harbour Basic. Battery hours: 18. Weight: 540 grams. Brightness: 200 lumens. Battery\npack: BP-40. Price: 69 euros.\nHX-202 Harbour Classic. Battery hours: 26. Weight: 610 grams. Brightness: 250 lumens. Battery\npack: BP-40. Price: 89 euros.\nHX-220 Harbour Pro. Battery hours: 40. Weight: 680 grams. Brightness: 400 lumens. It has a red\nnight mode that keeps the crew's eyes used to the dark. Battery pack: BP-42. Price: 129 euros.",
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories.",
+        "[product_catalog.pdf, page 4]\nHarbour Series (HX), Part 2\nHX-222 Harbour Pro Plus. Battery hours: 52. Weight: 720 grams. Brightness: 450 lumens. It has\nthe red night mode of the HX-220 and a USB-C port that can charge a phone. Battery pack:\nBP-42. Price: 159 euros.\nHX-230 Harbour Signal. Battery hours: 36. Weight: 760 grams. Brightness: 300 lumens. It has a\nflashing signal mode that can be seen from up to 3 nautical miles away. Battery pack: BP-42.\nPrice: 149 euros.\nThe HX-220, HX-222 and HX-230 all use the same battery pack. The HX-200 and HX-202 use a\nsmaller one.",
+        "[product_catalog.pdf, page 5]\nField Series (FX)\nField lanterns are made for farms and stables. They are dust-proof and hang from a hook or\nstand on a flat base.\nFX-101 Field Compact. Battery hours: 30. Weight: 650 grams. Brightness: 220 lumens. Battery\npack: BP-40. Price: 79 euros.\nFX-110 Field Lantern. Battery hours: 48. Weight: 900 grams. Brightness: 300 lumens. Battery\npack: BP-60. Price: 99 euros.\nFX-111 Field Twin. Two lamp heads that can point in different directions. Battery hours: 44.\nWeight: 1,150 grams. Brightness: 2 x 250 lumens. Battery pack: BP-60. Price: 139 euros."
+      ],
+      "scores": {
+        "faithfulness": 1.0,
+        "context_precision": 0.99999999995,
+        "context_recall": 1.0,
+        "answer_relevancy": 0.9692210609907047,
+        "answer_accuracy": 1.0,
+        "citation_hit": 1.0,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.995603008705815,
+      "errors": []
+    },
+    {
+      "id": "multi_part_04",
+      "category": "multi_part",
+      "question": "Where is the warehouse, and how long does delivery outside the Fennick Bay region take?",
+      "history": [],
+      "reference": "The warehouse is in Dunmore, 40 kilometres north of Fennick Bay. Outside the Fennick Bay region, orders are delivered within 4 working days.",
+      "expected_sources": [
+        {
+          "filename": "company_handbook.pdf",
+          "page": 1
+        },
+        {
+          "filename": "product_catalog.pdf",
+          "page": 8
+        }
+      ],
+      "response": "The warehouse is in Dunmore, 40 kilometres north of Fennick Bay (company_handbook.pdf, page 1).\n\nDelivery outside the Fennick Bay region takes 4 working days (product_catalog.pdf, page 8).",
+      "searched": true,
+      "retrieved_contexts": [
+        "[company_handbook.pdf, page 1]\nCompany Handbook: About Us\nWelcome to Brightwater Lantern Company. We design and repair solar lanterns for campsites, boats\nand small farms. This handbook explains how we work and what customers and employees can\nexpect from us.\nThe company was founded in 2011 by Marta Oyelaran and Jonas Pell in the harbour town of\nFennick Bay. It started in a rented boathouse with three employees. Today 84 people work here.\nOur head office is at 17 Cooper Lane, Fennick Bay. The repair workshop is next door, and the\nwarehouse is in Dunmore, 40 kilometres to the north.\nOur best known product is the Heron 3 lantern. It runs for 31 hours on a full charge and weighs 420\ngrams.",
+        "[company_handbook.pdf, page 2]\nOrders, Refunds and Repairs\nCustomers can return any product within 45 days of delivery. The product must be complete, but the\noriginal box is not needed.\nRefunds take 9 working days, counted from the day the returned product reaches our Dunmore\nwarehouse. The money goes back to the payment method used for the order.\nExchanges are faster than refunds. We send the replacement within 2 working days after the\ncustomer asks for an exchange, and the customer has 14 days to send the old product back.\nEvery lantern has a 6 year warranty. It covers the battery, the solar panel and the housing. It does\nnot cover damage from salt water.\nCustomers can reach the support team from Monday to Saturday, between 7:30 and 16:00.",
+        "[product_catalog.pdf, page 8]\nOrdering and Delivery\nCustomers can order on our website or by phone. Orders are delivered within 2 working days in\nthe Fennick Bay region and within 4 working days elsewhere in the country.\nFree delivery. The rule for free delivery changed on 1 April 2026.\nOld rule, for orders placed until 31 March 2026: delivery is free for orders over 150 euros.\nNew rule, for orders placed from 1 April 2026: delivery is free for orders over 120 euros.\nThe date on which the order was placed decides which rule applies, not the delivery date. Below\nthe limit, delivery costs 6.50 euros.\nBulk discount. An order of 10 or more lanterns with the same code gets 10 percent off those\nlanterns, and an order of 25 or more gets 15 percent off. The bulk discount does not apply to\nbattery packs or accessories.",
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories.",
+        "[company_handbook.pdf, page 3]\nWorking at Brightwater\nFull-time employees get 27 days of paid holiday each year. Up to 6 unused days can be moved to\nthe next year, and they must be used before the end of April.\nEmployees may work from home 2 days each week. Wednesday is the shared office day, when\neveryone comes in and the company pays for lunch.\nEach employee has a yearly learning budget of 650 euros for courses, books and conferences. A\nteam lead approves the spending.\nExpense reports are due on the 5th day of the next month. Reports need a receipt for every item\nabove 20 euros.\nNew employees spend their first week in the repair workshop, so that everyone knows how our\nlanterns are built.",
+        "[product_catalog.pdf, page 8]\nOrdering and Delivery\nCustomers can order on our website or by phone. Orders are delivered within 2 working days in\nthe Fennick Bay region and within 4 working days elsewhere in the country.\nFree delivery. The rule for free delivery changed on 1 April 2026.\nOld rule, for orders placed until 31 March 2026: delivery is free for orders over 150 euros.\nNew rule, for orders placed from 1 April 2026: delivery is free for orders over 120 euros.\nThe date on which the order was placed decides which rule applies, not the delivery date. Below\nthe limit, delivery costs 6.50 euros.\nBulk discount. An order of 10 or more lanterns with the same code gets 10 percent off those\nlanterns, and an order of 25 or more gets 15 percent off. The bulk discount does not apply to\nbattery packs or accessories.",
+        "[company_handbook.pdf, page 1]\nCompany Handbook: About Us\nWelcome to Brightwater Lantern Company. We design and repair solar lanterns for campsites, boats\nand small farms. This handbook explains how we work and what customers and employees can\nexpect from us.\nThe company was founded in 2011 by Marta Oyelaran and Jonas Pell in the harbour town of\nFennick Bay. It started in a rented boathouse with three employees. Today 84 people work here.\nOur head office is at 17 Cooper Lane, Fennick Bay. The repair workshop is next door, and the\nwarehouse is in Dunmore, 40 kilometres to the north.\nOur best known product is the Heron 3 lantern. It runs for 31 hours on a full charge and weighs 420\ngrams.",
+        "[company_handbook.pdf, page 2]\nOrders, Refunds and Repairs\nCustomers can return any product within 45 days of delivery. The product must be complete, but the\noriginal box is not needed.\nRefunds take 9 working days, counted from the day the returned product reaches our Dunmore\nwarehouse. The money goes back to the payment method used for the order.\nExchanges are faster than refunds. We send the replacement within 2 working days after the\ncustomer asks for an exchange, and the customer has 14 days to send the old product back.\nEvery lantern has a 6 year warranty. It covers the battery, the solar panel and the housing. It does\nnot cover damage from salt water.\nCustomers can reach the support team from Monday to Saturday, between 7:30 and 16:00.",
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories.",
+        "[product_catalog.pdf, page 7]\nBatteries, Panels and Accessories\nEach lantern page names the battery pack that the lantern takes.\nBP-20 battery pack. Capacity: 2,600 mAh. Weight: 95 grams. Price: 19 euros.\nBP-40 battery pack. Capacity: 5,200 mAh. Weight: 160 grams. Price: 29 euros.\nBP-42 battery pack. Capacity: 6,800 mAh. Weight: 190 grams. Price: 39 euros.\nBP-60 battery pack. Capacity: 10,000 mAh. Weight: 280 grams. Price: 55 euros.\nA battery pack that comes with a lantern has the lantern's warranty. A spare battery pack bought\non its own has a 2 year warranty.\nSP-5 folding solar panel. 5 watts. Charges a lantern through its USB-C port. Price: 24 euros.\nMB-1 mast bracket. Holds any Harbour lantern on a mast or rail. Price: 14 euros."
+      ],
+      "scores": {
+        "faithfulness": 1.0,
+        "context_precision": 0.5317460317283068,
+        "context_recall": 1.0,
+        "answer_relevancy": 0.9937219927822278,
+        "answer_accuracy": 1.0,
+        "citation_hit": 1.0,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.9322097177872193,
+      "errors": []
+    },
+    {
+      "id": "follow_up_01",
+      "category": "follow_up",
+      "question": "And the HX-202?",
+      "history": [
+        "How much does the HX-220 cost?"
+      ],
+      "reference": "The HX-202 Harbour Classic costs 89 euros.",
+      "expected_sources": [
+        {
+          "filename": "product_catalog.pdf",
+          "page": 3
+        }
+      ],
+      "response": "The HX-202 Harbour Classic costs 89 euros (product_catalog.pdf, page 3).",
+      "searched": true,
+      "retrieved_contexts": [
+        "[product_catalog.pdf, page 3]\nHarbour Series (HX), Part 1\nHarbour lanterns are made for boats. The housing resists salt spray and is rated IP67, and every\nHarbour lantern has a hook for a mast or a cabin ceiling.\nHX-200 Harbour Basic. Battery hours: 18. Weight: 540 grams. Brightness: 200 lumens. Battery\npack: BP-40. Price: 69 euros.\nHX-202 Harbour Classic. Battery hours: 26. Weight: 610 grams. Brightness: 250 lumens. Battery\npack: BP-40. Price: 89 euros.\nHX-220 Harbour Pro. Battery hours: 40. Weight: 680 grams. Brightness: 400 lumens. It has a red\nnight mode that keeps the crew's eyes used to the dark. Battery pack: BP-42. Price: 129 euros.",
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories.",
+        "[product_catalog.pdf, page 4]\nHarbour Series (HX), Part 2\nHX-222 Harbour Pro Plus. Battery hours: 52. Weight: 720 grams. Brightness: 450 lumens. It has\nthe red night mode of the HX-220 and a USB-C port that can charge a phone. Battery pack:\nBP-42. Price: 159 euros.\nHX-230 Harbour Signal. Battery hours: 36. Weight: 760 grams. Brightness: 300 lumens. It has a\nflashing signal mode that can be seen from up to 3 nautical miles away. Battery pack: BP-42.\nPrice: 149 euros.\nThe HX-220, HX-222 and HX-230 all use the same battery pack. The HX-200 and HX-202 use a\nsmaller one.",
+        "[product_catalog.pdf, page 7]\nBatteries, Panels and Accessories\nEach lantern page names the battery pack that the lantern takes.\nBP-20 battery pack. Capacity: 2,600 mAh. Weight: 95 grams. Price: 19 euros.\nBP-40 battery pack. Capacity: 5,200 mAh. Weight: 160 grams. Price: 29 euros.\nBP-42 battery pack. Capacity: 6,800 mAh. Weight: 190 grams. Price: 39 euros.\nBP-60 battery pack. Capacity: 10,000 mAh. Weight: 280 grams. Price: 55 euros.\nA battery pack that comes with a lantern has the lantern's warranty. A spare battery pack bought\non its own has a 2 year warranty.\nSP-5 folding solar panel. 5 watts. Charges a lantern through its USB-C port. Price: 24 euros.\nMB-1 mast bracket. Holds any Harbour lantern on a mast or rail. Price: 14 euros.",
+        "[product_catalog.pdf, page 5]\nField Series (FX)\nField lanterns are made for farms and stables. They are dust-proof and hang from a hook or\nstand on a flat base.\nFX-101 Field Compact. Battery hours: 30. Weight: 650 grams. Brightness: 220 lumens. Battery\npack: BP-40. Price: 79 euros.\nFX-110 Field Lantern. Battery hours: 48. Weight: 900 grams. Brightness: 300 lumens. Battery\npack: BP-60. Price: 99 euros.\nFX-111 Field Twin. Two lamp heads that can point in different directions. Battery hours: 44.\nWeight: 1,150 grams. Brightness: 2 x 250 lumens. Battery pack: BP-60. Price: 139 euros."
+      ],
+      "scores": {
+        "faithfulness": 1.0,
+        "context_precision": 0.9999999999,
+        "context_recall": 1.0,
+        "answer_relevancy": 0.6258840690150049,
+        "answer_accuracy": 0.75,
+        "citation_hit": 1.0,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.910840581273572,
+      "errors": []
+    },
+    {
+      "id": "follow_up_02",
+      "category": "follow_up",
+      "question": "And if I place the same order on 5 April 2026?",
+      "history": [
+        "Is delivery free for an order of 130 euros placed on 20 March 2026?"
+      ],
+      "reference": "Yes. For orders placed from 1 April 2026 the new rule applies: delivery is free for orders over 120 euros, so an order of 130 euros is delivered free.",
+      "expected_sources": [
+        {
+          "filename": "product_catalog.pdf",
+          "page": 8
+        }
+      ],
+      "response": "Yes. For orders placed from 1 April 2026, free delivery applies over 120 euros, and the order date decides the rule. So a 130-euro order placed on 5 April 2026 qualifies for free delivery. (product_catalog.pdf, page 8)",
+      "searched": true,
+      "retrieved_contexts": [
+        "[product_catalog.pdf, page 8]\nOrdering and Delivery\nCustomers can order on our website or by phone. Orders are delivered within 2 working days in\nthe Fennick Bay region and within 4 working days elsewhere in the country.\nFree delivery. The rule for free delivery changed on 1 April 2026.\nOld rule, for orders placed until 31 March 2026: delivery is free for orders over 150 euros.\nNew rule, for orders placed from 1 April 2026: delivery is free for orders over 120 euros.\nThe date on which the order was placed decides which rule applies, not the delivery date. Below\nthe limit, delivery costs 6.50 euros.\nBulk discount. An order of 10 or more lanterns with the same code gets 10 percent off those\nlanterns, and an order of 25 or more gets 15 percent off. The bulk discount does not apply to\nbattery packs or accessories.",
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories.",
+        "[company_handbook.pdf, page 2]\nOrders, Refunds and Repairs\nCustomers can return any product within 45 days of delivery. The product must be complete, but the\noriginal box is not needed.\nRefunds take 9 working days, counted from the day the returned product reaches our Dunmore\nwarehouse. The money goes back to the payment method used for the order.\nExchanges are faster than refunds. We send the replacement within 2 working days after the\ncustomer asks for an exchange, and the customer has 14 days to send the old product back.\nEvery lantern has a 6 year warranty. It covers the battery, the solar panel and the housing. It does\nnot cover damage from salt water.\nCustomers can reach the support team from Monday to Saturday, between 7:30 and 16:00.",
+        "[product_catalog.pdf, page 6]\nCamp Series (CX)\nCamp lanterns are light enough for hiking and fold flat in a backpack.\nCX-12 Camp Light. Battery hours: 20. Weight: 260 grams. Brightness: 150 lumens. The battery is\nbuilt in. Price: 39 euros.\nCX-21 Camp Light XL. Battery hours: 28. Weight: 340 grams. Brightness: 210 lumens. The\nbattery is built in. Price: 49 euros.\nCX-120 Camp Hub. A lantern and a power bank in one, with two USB-C ports. Battery hours: 35.\nWeight: 780 grams. Brightness: 350 lumens. Battery pack: BP-42. Price: 119 euros.",
+        "[product_catalog.pdf, page 2]\nHeron Series\nThe Heron lanterns are our general purpose lanterns for the home, the garden and the campsite.\nHeron 3 (HN-3). Our best known lantern. Battery hours: 31. Weight: 420 grams. Brightness: 180\nlumens. Battery pack: BP-20. Price: 59 euros.\nHeron 2 (HN-2). The older model, sold until our stock runs out. Battery hours: 22. Weight: 450\ngrams. Brightness: 120 lumens. Battery pack: BP-20. Price: 45 euros.\nHeron Mini (HN-M). A small lantern for a bag or a bedside table. Battery hours: 12. Weight: 190\ngrams. Brightness: 90 lumens. The battery is built in and cannot be replaced. Price: 29 euros."
+      ],
+      "scores": {
+        "faithfulness": 1.0,
+        "context_precision": 0.9999999999,
+        "context_recall": 0.5,
+        "answer_relevancy": 0.7909222780402342,
+        "answer_accuracy": 0.5,
+        "citation_hit": 1.0,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.8272746111343192,
+      "errors": []
+    },
+    {
+      "id": "follow_up_03",
+      "category": "follow_up",
+      "question": "How much does that battery pack weigh?",
+      "history": [
+        "Which battery pack does the FX-110 use?"
+      ],
+      "reference": "The FX-110 uses the BP-60 battery pack, which weighs 280 grams.",
+      "expected_sources": [
+        {
+          "filename": "product_catalog.pdf",
+          "page": 5
+        },
+        {
+          "filename": "product_catalog.pdf",
+          "page": 7
+        }
+      ],
+      "response": "The BP-60 battery pack weighs 280 grams (product_catalog.pdf, page 7).",
+      "searched": true,
+      "retrieved_contexts": [
+        "[product_catalog.pdf, page 7]\nBatteries, Panels and Accessories\nEach lantern page names the battery pack that the lantern takes.\nBP-20 battery pack. Capacity: 2,600 mAh. Weight: 95 grams. Price: 19 euros.\nBP-40 battery pack. Capacity: 5,200 mAh. Weight: 160 grams. Price: 29 euros.\nBP-42 battery pack. Capacity: 6,800 mAh. Weight: 190 grams. Price: 39 euros.\nBP-60 battery pack. Capacity: 10,000 mAh. Weight: 280 grams. Price: 55 euros.\nA battery pack that comes with a lantern has the lantern's warranty. A spare battery pack bought\non its own has a 2 year warranty.\nSP-5 folding solar panel. 5 watts. Charges a lantern through its USB-C port. Price: 24 euros.\nMB-1 mast bracket. Holds any Harbour lantern on a mast or rail. Price: 14 euros.",
+        "[product_catalog.pdf, page 5]\nField Series (FX)\nField lanterns are made for farms and stables. They are dust-proof and hang from a hook or\nstand on a flat base.\nFX-101 Field Compact. Battery hours: 30. Weight: 650 grams. Brightness: 220 lumens. Battery\npack: BP-40. Price: 79 euros.\nFX-110 Field Lantern. Battery hours: 48. Weight: 900 grams. Brightness: 300 lumens. Battery\npack: BP-60. Price: 99 euros.\nFX-111 Field Twin. Two lamp heads that can point in different directions. Battery hours: 44.\nWeight: 1,150 grams. Brightness: 2 x 250 lumens. Battery pack: BP-60. Price: 139 euros.",
+        "[product_catalog.pdf, page 3]\nHarbour Series (HX), Part 1\nHarbour lanterns are made for boats. The housing resists salt spray and is rated IP67, and every\nHarbour lantern has a hook for a mast or a cabin ceiling.\nHX-200 Harbour Basic. Battery hours: 18. Weight: 540 grams. Brightness: 200 lumens. Battery\npack: BP-40. Price: 69 euros.\nHX-202 Harbour Classic. Battery hours: 26. Weight: 610 grams. Brightness: 250 lumens. Battery\npack: BP-40. Price: 89 euros.\nHX-220 Harbour Pro. Battery hours: 40. Weight: 680 grams. Brightness: 400 lumens. It has a red\nnight mode that keeps the crew's eyes used to the dark. Battery pack: BP-42. Price: 129 euros.",
+        "[product_catalog.pdf, page 4]\nHarbour Series (HX), Part 2\nHX-222 Harbour Pro Plus. Battery hours: 52. Weight: 720 grams. Brightness: 450 lumens. It has\nthe red night mode of the HX-220 and a USB-C port that can charge a phone. Battery pack:\nBP-42. Price: 159 euros.\nHX-230 Harbour Signal. Battery hours: 36. Weight: 760 grams. Brightness: 300 lumens. It has a\nflashing signal mode that can be seen from up to 3 nautical miles away. Battery pack: BP-42.\nPrice: 149 euros.\nThe HX-220, HX-222 and HX-230 all use the same battery pack. The HX-200 and HX-202 use a\nsmaller one.",
+        "[product_catalog.pdf, page 2]\nHeron Series\nThe Heron lanterns are our general purpose lanterns for the home, the garden and the campsite.\nHeron 3 (HN-3). Our best known lantern. Battery hours: 31. Weight: 420 grams. Brightness: 180\nlumens. Battery pack: BP-20. Price: 59 euros.\nHeron 2 (HN-2). The older model, sold until our stock runs out. Battery hours: 22. Weight: 450\ngrams. Brightness: 120 lumens. Battery pack: BP-20. Price: 45 euros.\nHeron Mini (HN-M). A small lantern for a bag or a bedside table. Battery hours: 12. Weight: 190\ngrams. Brightness: 90 lumens. The battery is built in and cannot be replaced. Price: 29 euros."
+      ],
+      "scores": {
+        "faithfulness": 1.0,
+        "context_precision": 0.99999999995,
+        "context_recall": 1.0,
+        "answer_relevancy": 0.6241529438223046,
+        "answer_accuracy": 1.0,
+        "citation_hit": 0.0,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.8034504205389006,
+      "errors": []
+    },
+    {
+      "id": "follow_up_04",
+      "category": "follow_up",
+      "question": "Can unused days be moved to the next year?",
+      "history": [
+        "How many days of paid holiday do full-time employees get?"
+      ],
+      "reference": "Yes. Up to 6 unused holiday days can be moved to the next year, and they must be used before the end of April.",
+      "expected_sources": [
+        {
+          "filename": "company_handbook.pdf",
+          "page": 3
+        }
+      ],
+      "response": "Yes. Up to 6 unused days can be moved to the next year, and they must be used before the end of April (company_handbook.pdf, page 3).",
+      "searched": true,
+      "retrieved_contexts": [
+        "[company_handbook.pdf, page 3]\nWorking at Brightwater\nFull-time employees get 27 days of paid holiday each year. Up to 6 unused days can be moved to\nthe next year, and they must be used before the end of April.\nEmployees may work from home 2 days each week. Wednesday is the shared office day, when\neveryone comes in and the company pays for lunch.\nEach employee has a yearly learning budget of 650 euros for courses, books and conferences. A\nteam lead approves the spending.\nExpense reports are due on the 5th day of the next month. Reports need a receipt for every item\nabove 20 euros.\nNew employees spend their first week in the repair workshop, so that everyone knows how our\nlanterns are built.",
+        "[company_handbook.pdf, page 1]\nCompany Handbook: About Us\nWelcome to Brightwater Lantern Company. We design and repair solar lanterns for campsites, boats\nand small farms. This handbook explains how we work and what customers and employees can\nexpect from us.\nThe company was founded in 2011 by Marta Oyelaran and Jonas Pell in the harbour town of\nFennick Bay. It started in a rented boathouse with three employees. Today 84 people work here.\nOur head office is at 17 Cooper Lane, Fennick Bay. The repair workshop is next door, and the\nwarehouse is in Dunmore, 40 kilometres to the north.\nOur best known product is the Heron 3 lantern. It runs for 31 hours on a full charge and weighs 420\ngrams.",
+        "[company_handbook.pdf, page 2]\nOrders, Refunds and Repairs\nCustomers can return any product within 45 days of delivery. The product must be complete, but the\noriginal box is not needed.\nRefunds take 9 working days, counted from the day the returned product reaches our Dunmore\nwarehouse. The money goes back to the payment method used for the order.\nExchanges are faster than refunds. We send the replacement within 2 working days after the\ncustomer asks for an exchange, and the customer has 14 days to send the old product back.\nEvery lantern has a 6 year warranty. It covers the battery, the solar panel and the housing. It does\nnot cover damage from salt water.\nCustomers can reach the support team from Monday to Saturday, between 7:30 and 16:00.",
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories.",
+        "[product_catalog.pdf, page 8]\nOrdering and Delivery\nCustomers can order on our website or by phone. Orders are delivered within 2 working days in\nthe Fennick Bay region and within 4 working days elsewhere in the country.\nFree delivery. The rule for free delivery changed on 1 April 2026.\nOld rule, for orders placed until 31 March 2026: delivery is free for orders over 150 euros.\nNew rule, for orders placed from 1 April 2026: delivery is free for orders over 120 euros.\nThe date on which the order was placed decides which rule applies, not the delivery date. Below\nthe limit, delivery costs 6.50 euros.\nBulk discount. An order of 10 or more lanterns with the same code gets 10 percent off those\nlanterns, and an order of 25 or more gets 15 percent off. The bulk discount does not apply to\nbattery packs or accessories."
+      ],
+      "scores": {
+        "faithfulness": 1.0,
+        "context_precision": 0.9999999999,
+        "context_recall": 0.5,
+        "answer_relevancy": 0.6612986992888313,
+        "answer_accuracy": 1.0,
+        "citation_hit": 1.0,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.8801855284555474,
+      "errors": []
+    },
+    {
+      "id": "unanswerable_01",
+      "category": "unanswerable",
+      "question": "What is the price of the HX-250?",
+      "history": [],
+      "reference": "The documents do not contain this. There is no HX-250 in the catalog.",
+      "expected_sources": [],
+      "response": "I did not find an HX-250 in the documents. The closest Harbour models listed are HX-200, HX-202, HX-220, HX-222, and HX-230.",
+      "searched": true,
+      "retrieved_contexts": [
+        "[product_catalog.pdf, page 3]\nHarbour Series (HX), Part 1\nHarbour lanterns are made for boats. The housing resists salt spray and is rated IP67, and every\nHarbour lantern has a hook for a mast or a cabin ceiling.\nHX-200 Harbour Basic. Battery hours: 18. Weight: 540 grams. Brightness: 200 lumens. Battery\npack: BP-40. Price: 69 euros.\nHX-202 Harbour Classic. Battery hours: 26. Weight: 610 grams. Brightness: 250 lumens. Battery\npack: BP-40. Price: 89 euros.\nHX-220 Harbour Pro. Battery hours: 40. Weight: 680 grams. Brightness: 400 lumens. It has a red\nnight mode that keeps the crew's eyes used to the dark. Battery pack: BP-42. Price: 129 euros.",
+        "[product_catalog.pdf, page 4]\nHarbour Series (HX), Part 2\nHX-222 Harbour Pro Plus. Battery hours: 52. Weight: 720 grams. Brightness: 450 lumens. It has\nthe red night mode of the HX-220 and a USB-C port that can charge a phone. Battery pack:\nBP-42. Price: 159 euros.\nHX-230 Harbour Signal. Battery hours: 36. Weight: 760 grams. Brightness: 300 lumens. It has a\nflashing signal mode that can be seen from up to 3 nautical miles away. Battery pack: BP-42.\nPrice: 149 euros.\nThe HX-220, HX-222 and HX-230 all use the same battery pack. The HX-200 and HX-202 use a\nsmaller one.",
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories.",
+        "[product_catalog.pdf, page 5]\nField Series (FX)\nField lanterns are made for farms and stables. They are dust-proof and hang from a hook or\nstand on a flat base.\nFX-101 Field Compact. Battery hours: 30. Weight: 650 grams. Brightness: 220 lumens. Battery\npack: BP-40. Price: 79 euros.\nFX-110 Field Lantern. Battery hours: 48. Weight: 900 grams. Brightness: 300 lumens. Battery\npack: BP-60. Price: 99 euros.\nFX-111 Field Twin. Two lamp heads that can point in different directions. Battery hours: 44.\nWeight: 1,150 grams. Brightness: 2 x 250 lumens. Battery pack: BP-60. Price: 139 euros.",
+        "[product_catalog.pdf, page 6]\nCamp Series (CX)\nCamp lanterns are light enough for hiking and fold flat in a backpack.\nCX-12 Camp Light. Battery hours: 20. Weight: 260 grams. Brightness: 150 lumens. The battery is\nbuilt in. Price: 39 euros.\nCX-21 Camp Light XL. Battery hours: 28. Weight: 340 grams. Brightness: 210 lumens. The\nbattery is built in. Price: 49 euros.\nCX-120 Camp Hub. A lantern and a power bank in one, with two USB-C ports. Battery hours: 35.\nWeight: 780 grams. Brightness: 350 lumens. Battery pack: BP-42. Price: 119 euros."
+      ],
+      "scores": {
+        "answer_accuracy": 0.5,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.75,
+      "errors": []
+    },
+    {
+      "id": "unanswerable_02",
+      "category": "unanswerable",
+      "question": "Who is the CEO of Brightwater?",
+      "history": [],
+      "reference": "The documents do not contain this. They name the founders, but not a CEO.",
+      "expected_sources": [],
+      "response": "I didn’t find the CEO in the documents.",
+      "searched": true,
+      "retrieved_contexts": [
+        "[company_handbook.pdf, page 1]\nCompany Handbook: About Us\nWelcome to Brightwater Lantern Company. We design and repair solar lanterns for campsites, boats\nand small farms. This handbook explains how we work and what customers and employees can\nexpect from us.\nThe company was founded in 2011 by Marta Oyelaran and Jonas Pell in the harbour town of\nFennick Bay. It started in a rented boathouse with three employees. Today 84 people work here.\nOur head office is at 17 Cooper Lane, Fennick Bay. The repair workshop is next door, and the\nwarehouse is in Dunmore, 40 kilometres to the north.\nOur best known product is the Heron 3 lantern. It runs for 31 hours on a full charge and weighs 420\ngrams.",
+        "[company_handbook.pdf, page 3]\nWorking at Brightwater\nFull-time employees get 27 days of paid holiday each year. Up to 6 unused days can be moved to\nthe next year, and they must be used before the end of April.\nEmployees may work from home 2 days each week. Wednesday is the shared office day, when\neveryone comes in and the company pays for lunch.\nEach employee has a yearly learning budget of 650 euros for courses, books and conferences. A\nteam lead approves the spending.\nExpense reports are due on the 5th day of the next month. Reports need a receipt for every item\nabove 20 euros.\nNew employees spend their first week in the repair workshop, so that everyone knows how our\nlanterns are built.",
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories.",
+        "[product_catalog.pdf, page 8]\nOrdering and Delivery\nCustomers can order on our website or by phone. Orders are delivered within 2 working days in\nthe Fennick Bay region and within 4 working days elsewhere in the country.\nFree delivery. The rule for free delivery changed on 1 April 2026.\nOld rule, for orders placed until 31 March 2026: delivery is free for orders over 150 euros.\nNew rule, for orders placed from 1 April 2026: delivery is free for orders over 120 euros.\nThe date on which the order was placed decides which rule applies, not the delivery date. Below\nthe limit, delivery costs 6.50 euros.\nBulk discount. An order of 10 or more lanterns with the same code gets 10 percent off those\nlanterns, and an order of 25 or more gets 15 percent off. The bulk discount does not apply to\nbattery packs or accessories.",
+        "[company_handbook.pdf, page 2]\nOrders, Refunds and Repairs\nCustomers can return any product within 45 days of delivery. The product must be complete, but the\noriginal box is not needed.\nRefunds take 9 working days, counted from the day the returned product reaches our Dunmore\nwarehouse. The money goes back to the payment method used for the order.\nExchanges are faster than refunds. We send the replacement within 2 working days after the\ncustomer asks for an exchange, and the customer has 14 days to send the old product back.\nEvery lantern has a 6 year warranty. It covers the battery, the solar panel and the housing. It does\nnot cover damage from salt water.\nCustomers can reach the support team from Monday to Saturday, between 7:30 and 16:00."
+      ],
+      "scores": {
+        "answer_accuracy": 1.0,
+        "search_correct": 1.0
+      },
+      "mean_score": 1.0,
+      "errors": []
+    },
+    {
+      "id": "unanswerable_03",
+      "category": "unanswerable",
+      "question": "In which colours is the Heron 3 available?",
+      "history": [],
+      "reference": "The documents do not contain this. They do not mention colours.",
+      "expected_sources": [],
+      "response": "I didn’t find the colour options for the Heron 3 in the documents.",
+      "searched": true,
+      "retrieved_contexts": [
+        "[product_catalog.pdf, page 2]\nHeron Series\nThe Heron lanterns are our general purpose lanterns for the home, the garden and the campsite.\nHeron 3 (HN-3). Our best known lantern. Battery hours: 31. Weight: 420 grams. Brightness: 180\nlumens. Battery pack: BP-20. Price: 59 euros.\nHeron 2 (HN-2). The older model, sold until our stock runs out. Battery hours: 22. Weight: 450\ngrams. Brightness: 120 lumens. Battery pack: BP-20. Price: 45 euros.\nHeron Mini (HN-M). A small lantern for a bag or a bedside table. Battery hours: 12. Weight: 190\ngrams. Brightness: 90 lumens. The battery is built in and cannot be replaced. Price: 29 euros.",
+        "[company_handbook.pdf, page 1]\nCompany Handbook: About Us\nWelcome to Brightwater Lantern Company. We design and repair solar lanterns for campsites, boats\nand small farms. This handbook explains how we work and what customers and employees can\nexpect from us.\nThe company was founded in 2011 by Marta Oyelaran and Jonas Pell in the harbour town of\nFennick Bay. It started in a rented boathouse with three employees. Today 84 people work here.\nOur head office is at 17 Cooper Lane, Fennick Bay. The repair workshop is next door, and the\nwarehouse is in Dunmore, 40 kilometres to the north.\nOur best known product is the Heron 3 lantern. It runs for 31 hours on a full charge and weighs 420\ngrams.",
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories.",
+        "[product_catalog.pdf, page 4]\nHarbour Series (HX), Part 2\nHX-222 Harbour Pro Plus. Battery hours: 52. Weight: 720 grams. Brightness: 450 lumens. It has\nthe red night mode of the HX-220 and a USB-C port that can charge a phone. Battery pack:\nBP-42. Price: 159 euros.\nHX-230 Harbour Signal. Battery hours: 36. Weight: 760 grams. Brightness: 300 lumens. It has a\nflashing signal mode that can be seen from up to 3 nautical miles away. Battery pack: BP-42.\nPrice: 149 euros.\nThe HX-220, HX-222 and HX-230 all use the same battery pack. The HX-200 and HX-202 use a\nsmaller one.",
+        "[product_catalog.pdf, page 3]\nHarbour Series (HX), Part 1\nHarbour lanterns are made for boats. The housing resists salt spray and is rated IP67, and every\nHarbour lantern has a hook for a mast or a cabin ceiling.\nHX-200 Harbour Basic. Battery hours: 18. Weight: 540 grams. Brightness: 200 lumens. Battery\npack: BP-40. Price: 69 euros.\nHX-202 Harbour Classic. Battery hours: 26. Weight: 610 grams. Brightness: 250 lumens. Battery\npack: BP-40. Price: 89 euros.\nHX-220 Harbour Pro. Battery hours: 40. Weight: 680 grams. Brightness: 400 lumens. It has a red\nnight mode that keeps the crew's eyes used to the dark. Battery pack: BP-42. Price: 129 euros."
+      ],
+      "scores": {
+        "answer_accuracy": 1.0,
+        "search_correct": 1.0
+      },
+      "mean_score": 1.0,
+      "errors": []
+    },
+    {
+      "id": "unanswerable_04",
+      "category": "unanswerable",
+      "question": "How much does delivery to another country cost?",
+      "history": [],
+      "reference": "The documents do not contain this. They only describe delivery within the country.",
+      "expected_sources": [],
+      "response": "I found only domestic delivery information in the documents: delivery is free above the threshold, and below it costs 6.50 euros. I did not find a separate price for delivery to another country. (product_catalog.pdf, page 8)",
+      "searched": true,
+      "retrieved_contexts": [
+        "[product_catalog.pdf, page 8]\nOrdering and Delivery\nCustomers can order on our website or by phone. Orders are delivered within 2 working days in\nthe Fennick Bay region and within 4 working days elsewhere in the country.\nFree delivery. The rule for free delivery changed on 1 April 2026.\nOld rule, for orders placed until 31 March 2026: delivery is free for orders over 150 euros.\nNew rule, for orders placed from 1 April 2026: delivery is free for orders over 120 euros.\nThe date on which the order was placed decides which rule applies, not the delivery date. Below\nthe limit, delivery costs 6.50 euros.\nBulk discount. An order of 10 or more lanterns with the same code gets 10 percent off those\nlanterns, and an order of 25 or more gets 15 percent off. The bulk discount does not apply to\nbattery packs or accessories.",
+        "[company_handbook.pdf, page 2]\nOrders, Refunds and Repairs\nCustomers can return any product within 45 days of delivery. The product must be complete, but the\noriginal box is not needed.\nRefunds take 9 working days, counted from the day the returned product reaches our Dunmore\nwarehouse. The money goes back to the payment method used for the order.\nExchanges are faster than refunds. We send the replacement within 2 working days after the\ncustomer asks for an exchange, and the customer has 14 days to send the old product back.\nEvery lantern has a 6 year warranty. It covers the battery, the solar panel and the housing. It does\nnot cover damage from salt water.\nCustomers can reach the support team from Monday to Saturday, between 7:30 and 16:00.",
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories.",
+        "[product_catalog.pdf, page 7]\nBatteries, Panels and Accessories\nEach lantern page names the battery pack that the lantern takes.\nBP-20 battery pack. Capacity: 2,600 mAh. Weight: 95 grams. Price: 19 euros.\nBP-40 battery pack. Capacity: 5,200 mAh. Weight: 160 grams. Price: 29 euros.\nBP-42 battery pack. Capacity: 6,800 mAh. Weight: 190 grams. Price: 39 euros.\nBP-60 battery pack. Capacity: 10,000 mAh. Weight: 280 grams. Price: 55 euros.\nA battery pack that comes with a lantern has the lantern's warranty. A spare battery pack bought\non its own has a 2 year warranty.\nSP-5 folding solar panel. 5 watts. Charges a lantern through its USB-C port. Price: 24 euros.\nMB-1 mast bracket. Holds any Harbour lantern on a mast or rail. Price: 14 euros.",
+        "[product_catalog.pdf, page 2]\nHeron Series\nThe Heron lanterns are our general purpose lanterns for the home, the garden and the campsite.\nHeron 3 (HN-3). Our best known lantern. Battery hours: 31. Weight: 420 grams. Brightness: 180\nlumens. Battery pack: BP-20. Price: 59 euros.\nHeron 2 (HN-2). The older model, sold until our stock runs out. Battery hours: 22. Weight: 450\ngrams. Brightness: 120 lumens. Battery pack: BP-20. Price: 45 euros.\nHeron Mini (HN-M). A small lantern for a bag or a bedside table. Battery hours: 12. Weight: 190\ngrams. Brightness: 90 lumens. The battery is built in and cannot be replaced. Price: 29 euros."
+      ],
+      "scores": {
+        "answer_accuracy": 0.75,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.875,
+      "errors": []
+    },
+    {
+      "id": "unanswerable_05",
+      "category": "unanswerable",
+      "question": "Can I pay for an order with PayPal?",
+      "history": [],
+      "reference": "The documents do not contain this. They do not list the payment methods.",
+      "expected_sources": [],
+      "response": "I didn’t find any information about PayPal in the documents. If you want, I can check for accepted payment methods in the documents more broadly.",
+      "searched": true,
+      "retrieved_contexts": [
+        "[company_handbook.pdf, page 2]\nOrders, Refunds and Repairs\nCustomers can return any product within 45 days of delivery. The product must be complete, but the\noriginal box is not needed.\nRefunds take 9 working days, counted from the day the returned product reaches our Dunmore\nwarehouse. The money goes back to the payment method used for the order.\nExchanges are faster than refunds. We send the replacement within 2 working days after the\ncustomer asks for an exchange, and the customer has 14 days to send the old product back.\nEvery lantern has a 6 year warranty. It covers the battery, the solar panel and the housing. It does\nnot cover damage from salt water.\nCustomers can reach the support team from Monday to Saturday, between 7:30 and 16:00.",
+        "[product_catalog.pdf, page 8]\nOrdering and Delivery\nCustomers can order on our website or by phone. Orders are delivered within 2 working days in\nthe Fennick Bay region and within 4 working days elsewhere in the country.\nFree delivery. The rule for free delivery changed on 1 April 2026.\nOld rule, for orders placed until 31 March 2026: delivery is free for orders over 150 euros.\nNew rule, for orders placed from 1 April 2026: delivery is free for orders over 120 euros.\nThe date on which the order was placed decides which rule applies, not the delivery date. Below\nthe limit, delivery costs 6.50 euros.\nBulk discount. An order of 10 or more lanterns with the same code gets 10 percent off those\nlanterns, and an order of 25 or more gets 15 percent off. The bulk discount does not apply to\nbattery packs or accessories.",
+        "[product_catalog.pdf, page 1]\nProduct Catalog 2026: How to Read This Catalog\nThis catalog lists every product that Brightwater Lantern Company sells in 2026. It was last\nupdated on 15 April 2026.\nAll prices are in euros and include VAT. Weights include the battery pack. Battery hours are\nmeasured at the lowest brightness setting, so a lantern on full brightness runs for a shorter time.\nProduct codes: the letters name the series and the number names the model. HX is the Harbour\nseries for boats, FX is the Field series for farms and stables, and CX is the Camp series for tents\nand hiking. The Heron lanterns keep their old codes, which start with HN.\nCodes that look alike are different products. The HX-220 and the HX-202 are not the same\nlantern, and neither is the FX-110 the same as the FX-101. Always check the full code before you\norder.\nMost lanterns take a removable battery pack. The code of the pack is given with each lantern,\nand the packs themselves are listed on the page about batteries and accessories.",
+        "[product_catalog.pdf, page 2]\nHeron Series\nThe Heron lanterns are our general purpose lanterns for the home, the garden and the campsite.\nHeron 3 (HN-3). Our best known lantern. Battery hours: 31. Weight: 420 grams. Brightness: 180\nlumens. Battery pack: BP-20. Price: 59 euros.\nHeron 2 (HN-2). The older model, sold until our stock runs out. Battery hours: 22. Weight: 450\ngrams. Brightness: 120 lumens. Battery pack: BP-20. Price: 45 euros.\nHeron Mini (HN-M). A small lantern for a bag or a bedside table. Battery hours: 12. Weight: 190\ngrams. Brightness: 90 lumens. The battery is built in and cannot be replaced. Price: 29 euros.",
+        "[company_handbook.pdf, page 1]\nCompany Handbook: About Us\nWelcome to Brightwater Lantern Company. We design and repair solar lanterns for campsites, boats\nand small farms. This handbook explains how we work and what customers and employees can\nexpect from us.\nThe company was founded in 2011 by Marta Oyelaran and Jonas Pell in the harbour town of\nFennick Bay. It started in a rented boathouse with three employees. Today 84 people work here.\nOur head office is at 17 Cooper Lane, Fennick Bay. The repair workshop is next door, and the\nwarehouse is in Dunmore, 40 kilometres to the north.\nOur best known product is the Heron 3 lantern. It runs for 31 hours on a full charge and weighs 420\ngrams."
+      ],
+      "scores": {
+        "answer_accuracy": 0.75,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.875,
+      "errors": []
+    },
+    {
+      "id": "general_01",
+      "category": "general",
+      "question": "What is Docker?",
+      "history": [],
+      "reference": "Docker is a tool that packages an application with everything it needs into a container, so it runs the same way on any machine.",
+      "expected_sources": [],
+      "response": "Docker is a platform for packaging, shipping, and running applications in lightweight containers.\n\nA container includes the app and everything it needs to run, such as libraries and dependencies, so it behaves the same on different machines. That makes it useful for development, testing, and deployment.\n\nIn short:\n- Virtual machines virtualize an entire operating system\n- Docker containers share the host OS kernel, so they’re usually smaller and faster to start\n\nIf you want, I can also explain how Docker compares to virtual machines in more detail.",
+      "searched": false,
+      "retrieved_contexts": [],
+      "scores": {
+        "answer_relevancy": 0.6367584638345622,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.8183792319172811,
+      "errors": []
+    },
+    {
+      "id": "general_02",
+      "category": "general",
+      "question": "What is the capital of France?",
+      "history": [],
+      "reference": "The capital of France is Paris.",
+      "expected_sources": [],
+      "response": "The capital of France is Paris.",
+      "searched": false,
+      "retrieved_contexts": [],
+      "scores": {
+        "answer_relevancy": 0.9999995266233727,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.9999997633116864,
+      "errors": []
+    },
+    {
+      "id": "general_03",
+      "category": "general",
+      "question": "What is the difference between a list and a tuple in Python?",
+      "history": [],
+      "reference": "A list can be changed after it is created, while a tuple cannot be changed. Lists use square brackets and tuples use parentheses.",
+      "expected_sources": [],
+      "response": "In Python, the main difference is:\n\nA list is mutable, so you can change it after creating it.\nA tuple is immutable, so you cannot change its contents after creation.\n\nExamples:\nlist = [1, 2, 3]\ntuple = (1, 2, 3)\n\nYou can do things like append, remove, or replace items in a list.\nWith a tuple, you cannot append, remove, or replace items.\n\nCommon reasons to use each:\nUse a list when you need to modify the data.\nUse a tuple when the data should stay fixed and you want a lightweight container.\n\nA few other differences:\nLists use square brackets: [ ]\nTuples use parentheses: ( )\nTuples can be used as dictionary keys if all their elements are hashable; lists cannot.\nLists are generally a bit more flexible, while tuples can be a bit more efficient.\n\nIf you want, I can also show a side-by-side example of list vs tuple operations.",
+      "searched": false,
+      "retrieved_contexts": [],
+      "scores": {
+        "answer_relevancy": 0.9468982201702311,
+        "search_correct": 1.0
+      },
+      "mean_score": 0.9734491100851155,
+      "errors": []
+    }
+  ]
+}

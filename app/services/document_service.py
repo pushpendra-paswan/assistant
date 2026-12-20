@@ -1,6 +1,8 @@
+import logging
 import uuid
 from io import BytesIO
 
+import cohere
 from langchain_openai import OpenAIEmbeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from pypdf import PdfReader
@@ -9,6 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.models import Document, DocumentChunk
 from app.repositories import document_repository
+
+logger = logging.getLogger(__name__)
 
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
 
@@ -19,12 +23,39 @@ EMBEDDING_TIMEOUT_SECONDS = 30
 # error or a dropped connection. The OpenAI library waits between attempts.
 EMBEDDING_MAX_RETRIES = 2
 
+# How many chunks each search, by meaning and by keyword, returns before fusion.
+# More gives the right chunk more chances to be found by at least one of them,
+# and 20 is still a small, fast query.
+CANDIDATES_PER_SEARCH = 20
+# Reciprocal Rank Fusion adds 1 / (RRF_K + rank) for each list a chunk is in.
+# 60 is the value from the paper that introduced it. A large k keeps the first
+# few ranks close, so a chunk found by both searches beats one ranked first by one.
+RRF_K = 60
+# How many chunks the model gets, the same as before hybrid search.
+FINAL_CHUNKS = 5
+
+# Reranking 20 short chunks normally takes well under a second, so 10 s means
+# Cohere is stuck, and the search goes on without it.
+RERANK_TIMEOUT_SECONDS = 10
+# Reranking only reads, so it is safe to repeat after a rate limit or a 5xx error.
+# The SDK waits between attempts and follows Retry-After.
+RERANK_MAX_RETRIES = 2
+
 splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=150)
 embeddings = OpenAIEmbeddings(
     model=settings.embedding_model,
     api_key=settings.openai_api_key,
     timeout=EMBEDDING_TIMEOUT_SECONDS,
     max_retries=EMBEDDING_MAX_RETRIES,
+)
+
+# A model that reads the question and each chunk together, and scores how well
+# the chunk answers it. That orders the candidates better than the distance
+# between two embeddings, which were made separately.
+reranker = cohere.AsyncClientV2(
+    api_key=settings.cohere_api_key.get_secret_value(),
+    timeout=RERANK_TIMEOUT_SECONDS,
+    max_retries=RERANK_MAX_RETRIES,
 )
 
 
@@ -95,6 +126,58 @@ async def delete_document(
 
 
 async def search(session: AsyncSession, user_id: uuid.UUID, question: str) -> list[dict]:
-    """Return the user's closest chunks, each with filename, page_number and content."""
+    """Return the user's best chunks, each with id, filename, page_number and content."""
     embedding = await embeddings.aembed_query(question)
-    return await document_repository.find_closest_chunks(session, user_id, embedding)
+    # Search by meaning finds chunks that say the same in other words. Search by
+    # keyword finds exact words, such as a product code, that embeddings can miss.
+    vector_chunks = await document_repository.find_closest_chunks(
+        session, user_id, embedding, CANDIDATES_PER_SEARCH
+    )
+    keyword_chunks = await document_repository.find_keyword_chunks(
+        session, user_id, question, CANDIDATES_PER_SEARCH
+    )
+
+    # Reciprocal Rank Fusion: each list gives a chunk 1 / (RRF_K + rank), and a chunk
+    # in both lists gets both. It uses only the ranks, because a distance and a
+    # keyword rank cannot be compared. Example with RRF_K = 60: a chunk that is 1st
+    # by meaning and 3rd by keyword gets 1/61 + 1/63 = 0.0323, and a chunk that is
+    # only 1st by meaning gets 1/61 = 0.0164.
+    scores = {}
+    chunks_by_id = {}
+    for chunk_list in [vector_chunks, keyword_chunks]:
+        for rank, chunk in enumerate(chunk_list, start=1):
+            chunk_id = chunk["id"]
+            if chunk_id not in scores:
+                scores[chunk_id] = 0.0
+                chunks_by_id[chunk_id] = chunk
+            scores[chunk_id] += 1 / (RRF_K + rank)
+
+    # Highest score first. Each chunk is in the dict once, so there are no
+    # duplicates. On a tie, the order of the vector search stays.
+    best_ids = sorted(scores, key=scores.get, reverse=True)
+    fused_chunks = []
+    for chunk_id in best_ids[:CANDIDATES_PER_SEARCH]:
+        fused_chunks.append(chunks_by_id[chunk_id])
+    if not fused_chunks:
+        return []
+
+    # The reranker needs only the text of each candidate.
+    contents = []
+    for chunk in fused_chunks:
+        contents.append(chunk["content"])
+    try:
+        response = await reranker.rerank(
+            model=settings.rerank_model, query=question, documents=contents, top_n=FINAL_CHUNKS
+        )
+    except Exception as error:
+        # The SDK raises its own ApiError for an error answer (such as a wrong key)
+        # and httpx's errors for a timeout or no connection. The fused order is
+        # still a good answer, so the search goes on with it instead of failing.
+        logger.warning("Rerank failed, using the hybrid order: %r", error)
+        return fused_chunks[:FINAL_CHUNKS]
+
+    # The results come best first, and each index points into fused_chunks.
+    reranked_chunks = []
+    for result in response.results:
+        reranked_chunks.append(fused_chunks[result.index])
+    return reranked_chunks

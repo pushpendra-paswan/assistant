@@ -47,6 +47,8 @@ This is a learning project. The code must be easy to read from top to bottom and
 | Connection pools (Milestone 11) | `psycopg_pool` |
 | Rate limiting (Milestone 13) | Redis (`redis:7-alpine`) and the `redis` Python package |
 | Evaluation only (Milestone 14) | Ragas, in a separate `eval` image, never in the app image |
+| Keyword search (Milestone 15) | PostgreSQL full-text search: a generated `tsvector` column with a GIN index |
+| Reranking (Milestone 15) | Cohere Rerank through the `cohere` package |
 | Frontend | One page in plain HTML, CSS and JavaScript |
 | Running it | Docker Compose |
 
@@ -67,11 +69,14 @@ JWT_SECRET_KEY=
 JWT_EXPIRE_MINUTES=60
 MCP_API_KEY=
 REDIS_URL=redis://redis:6379/0
+COHERE_API_KEY=
+RERANK_MODEL=rerank-v5.0-pro
 ```
 
 - SQLAlchemy needs the prefix `postgresql+psycopg://`, while LangGraph needs `postgresql://`. Store the plain one and build the SQLAlchemy one from it in `config.py`.
 - `JWT_SECRET_KEY` signs the tokens. It is a `SecretStr`, like `OPENAI_API_KEY`.
 - `MCP_API_KEY` is the key the app sends to the MCP server. It is a `SecretStr` too.
+- `COHERE_API_KEY` is the key for the reranker. It is a `SecretStr` too.
 
 ## Folder structure
 
@@ -178,6 +183,7 @@ async def chat(state: MessagesState):
 - Retry only calls that are safe to repeat. Never retry a call that writes data, such as `add_note` or a database write, because a retry could do it twice.
 - Keep every timeout and retry value as a named constant, with a comment saying why it has that value.
 - Redis calls time out after 1 second and are not retried, because a retried INCR could count a request twice.
+- The reranker times out after 10 seconds and may be retried, because it only reads. If it fails, the search uses the hybrid order instead.
 
 ## Database
 
@@ -185,7 +191,7 @@ async def chat(state: MessagesState):
 |---|---|---|
 | `conversations` | id (UUID), title, created_at, user_id (Milestone 9) | 1 |
 | `documents` | id, filename, created_at, user_id (Milestone 9) | 4 |
-| `document_chunks` | id, document_id, page_number, content, embedding | 4 |
+| `document_chunks` | id, document_id, page_number, content, embedding, search_vector (Milestone 15) | 4 |
 | `notes` | id, title, content, created_at, user_id (Milestone 9) | 5 |
 | `users` | id (UUID), email (unique, lowercase), password_hash, created_at | 8 |
 
@@ -347,8 +353,8 @@ The graph, the services other than the new one, and the response of every allowe
 ## Production track, part 3
 
 The project continues with three more milestones, one at a time:
-- **Milestone 14:** Ragas evaluation, with a dataset, a script and a baseline score.
-- **Milestone 15:** better retrieval, measured against the baseline.
+- **Milestone 14 (done):** Ragas evaluation, with a dataset, a script and a baseline score.
+- **Milestone 15 (done):** better retrieval, measured against the baseline.
 - **Milestone 16:** guardrails, checked with the same evaluation.
 
 ### Milestone 14: Ragas evaluation and a baseline
@@ -367,6 +373,29 @@ The app's prompts, retrieval, graph and API do not change. One command scores th
 - `docker-compose.yml` has an `eval` service with `profiles: ["eval"]`, the same image settings as `app` with `EXTRA_REQUIREMENTS=requirements-eval.txt`, `RAGAS_DO_NOT_TRACK=true`, and it waits for `db`, `mcp` and `redis` to be healthy. Run it with `docker compose run --rm eval python -m eval.run_ragas`.
 - `PROJECT_CONTEXT.md` gets a "Baseline" section with the averages of the full run, overall and per category, with the date, the models and the commit. Weak spots go under "Known issues" with the question IDs.
 - No change to the app's behaviour, no CI, and no change to the dataset to raise a score.
+
+### Milestone 15: Better retrieval
+The prompts, the graph, the tools and the dataset do not change. Search returns fewer unrelated chunks without losing the right ones, and stays fast with many documents. It is built in three parts, in this order, each with its own full evaluation run (labels `hnsw`, `hybrid`, `rerank`) compared with the baseline.
+
+```
+question → vector search (20) ─┐
+                               ├→ fuse (RRF) → rerank → 5 chunks → model
+question → keyword search (20)─┘
+```
+
+- A part is kept only if no overall average drops by more than the noise measured in Milestone 14: about 0.05, or 0.08 for `citation_hit`. Otherwise it is undone, with the reason.
+- `find_closest_chunks` and the text format of `search_documents` stay compatible, so the tool and the evaluation need no changes.
+- **Part 1, HNSW index.** First check that pgvector in the `db` image is 0.8 or later (`SELECT extversion FROM pg_extension WHERE extname = 'vector'`). A migration adds an HNSW index on `document_chunks.embedding` with `vector_cosine_ops`, `m=16` and `ef_construction=64`, each value explained in a comment. The connections that search set `hnsw.iterative_scan = relaxed_order`, so a search filtered by user still returns the full number of rows, and the rows are sorted by distance again afterwards, because `relaxed_order` can return them slightly out of order.
+- The speed test runs in a temporary database, never the real data volume: about 20,000 chunks with random vectors for two users, and the search with `EXPLAIN ANALYZE`, with and without the index. It shows the index in use, a faster search and full results for a filtered search. With two small PDFs PostgreSQL keeps scanning the table, which is cheaper there.
+- **Part 2, hybrid search.** `document_chunks` gets `search_vector`, a stored generated column `to_tsvector('english', content)` made with SQLAlchemy's `Computed`, and a GIN index. Existing chunks get their value automatically.
+- `find_closest_chunks` also returns the chunk `id` and takes a `limit`. `find_keyword_chunks(session, user_id, query, limit)` uses `websearch_to_tsquery('english', query)`, sorts by `ts_rank_cd`, filters by user and returns the same fields.
+- `document_service.search` runs both with a limit of 20 and fuses them with Reciprocal Rank Fusion: each chunk's score is the sum of `1 / (60 + rank)` over the lists it is in. It returns the 5 best, without duplicates. Constants with comments: `CANDIDATES_PER_SEARCH = 20`, `RRF_K = 60` and `FINAL_CHUNKS = 5`.
+- **Part 3, reranker.** `cohere` is pinned in `requirements.txt`. `COHERE_API_KEY` (a `SecretStr`) and `RERANK_MODEL` (default `rerank-v5.0-pro`, from Cohere's docs) are in `Settings`, `.env` and `.env.example`. The SDK's async client has a timeout of 10 seconds and 2 retries.
+- `search` sends the fused candidates, up to 20, to the reranker and keeps the top `FINAL_CHUNKS`. If the reranker fails, it logs a warning and returns the first `FINAL_CHUNKS` of the fused order.
+- The reranker is evaluated without a score threshold, then once with a threshold that drops chunks below a relevance score, always keeping at least one. The threshold is kept only if context precision rises by more than the noise and no other average drops by more than the noise. The final version is run a second time, to see how much it varies.
+- Queries stay in the repository, fusion and reranking in the service.
+- `PROJECT_CONTEXT.md` gets the search pipeline, the new settings, the index and column, the speed test results, and a "Retrieval experiments" table with one row each for the baseline, `hnsw`, `hybrid`, `rerank` with and without the threshold, and the repeat run: the overall averages, context precision per category, and whether the part was kept.
+- No separate search engine, no second embedding model, no query rewriting, no new chunk size, and no values tuned to single questions.
 
 ## Evaluation
 
