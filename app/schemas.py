@@ -4,6 +4,10 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, EmailStr, Field, StringConstraints
 
+# The longest chat message. About 600 words is far more than a normal question,
+# and a limit stops one message from filling the model's context and the bill.
+MAX_MESSAGE_CHARS = 4000
+
 
 class ConversationResponse(BaseModel):
     id: uuid.UUID
@@ -13,7 +17,9 @@ class ConversationResponse(BaseModel):
 
 class MessageRequest(BaseModel):
     # Spaces are stripped first, so a message of only spaces counts as empty.
-    content: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    content: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_MESSAGE_CHARS)
+    ]
 
 
 class MessageResponse(BaseModel):

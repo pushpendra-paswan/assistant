@@ -73,13 +73,18 @@ async def send_message(
     graph: CompiledStateGraph = Depends(get_graph),
     user: User = Depends(get_current_user),
 ) -> StreamingResponse:
-    # This runs before the stream starts, while a 404 or 409 is still possible.
+    # This runs before the stream starts, while a 404, 409 or 400 is still possible.
     try:
         graph_input = await chat_service.prepare_message(
             session, graph, conversation_id, user.id, message.content
         )
     except chat_service.ApprovalError as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
+    except chat_service.ModerationError as error:
+        raise HTTPException(
+            status_code=400,
+            detail="This message cannot be sent, because it breaks the content rules.",
+        ) from error
     if graph_input is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
     return StreamingResponse(

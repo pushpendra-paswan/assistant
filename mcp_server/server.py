@@ -1,12 +1,20 @@
 import hmac
 import uuid
+from typing import Annotated
 
 from fastmcp import FastMCP
 from fastmcp.server.auth import AccessToken, TokenVerifier
+from pydantic import Field
 
 from app.config import settings
 from app.database import SessionLocal
 from app.services import note_service
+
+# A title is a short line, so 200 characters is plenty. A note is a short text the
+# user wants to keep, and 5,000 characters is about two pages. Longer text is more
+# likely a whole document copied by the model, perhaps because a document told it to.
+MAX_NOTE_TITLE_CHARS = 200
+MAX_NOTE_CONTENT_CHARS = 5000
 
 
 class ApiKeyVerifier(TokenVerifier):
@@ -29,8 +37,15 @@ mcp = FastMCP("notes", auth=ApiKeyVerifier())
 # This server trusts that value, because only the app has the key.
 
 
+# FastMCP checks the limits before the tool runs. A note that is too long raises a
+# validation error, which the model gets as an error message, and nothing is saved.
+# The limits are also in the tool's schema, so the model can see them.
 @mcp.tool
-async def add_note(title: str, content: str, user_id: str) -> str:
+async def add_note(
+    title: Annotated[str, Field(max_length=MAX_NOTE_TITLE_CHARS)],
+    content: Annotated[str, Field(max_length=MAX_NOTE_CONTENT_CHARS)],
+    user_id: str,
+) -> str:
     """Save a note for the user.
 
     Use this only when the user asks to save, write down or note something.

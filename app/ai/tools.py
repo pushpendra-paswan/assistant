@@ -1,3 +1,4 @@
+import re
 from typing import Literal
 
 from langchain.tools import ToolRuntime
@@ -5,6 +6,15 @@ from langchain_core.tools import tool
 
 from app.database import SessionLocal
 from app.services import document_service
+
+# The longest search query. A good query is one question or phrase, so 500
+# characters is plenty. A longer one is more likely text copied from a document
+# than a real search, and it would make the embedding and the reranker slower.
+MAX_QUERY_CHARS = 500
+
+# An opening or closing marker, also with other spaces, capitals or attributes,
+# for example "</document_chunk>" or "<Document_Chunk source='x'>".
+CHUNK_MARKER = re.compile(r"</?\s*document_chunk[^>]*>", re.IGNORECASE)
 
 # The tools that run inside the app. The notes tools run in mcp_server/server.py.
 # The model sees the name, the parameters and the docstring of each tool, and
@@ -25,16 +35,25 @@ async def search_documents(query: str, runtime: ToolRuntime) -> str:
     The query must be a complete question or phrase, because the search does not know
     the conversation.
     """
+    # Returned and not raised, so the model reads why and can try a shorter query.
+    if len(query) > MAX_QUERY_CHARS:
+        return f"Error: the query is too long. Use at most {MAX_QUERY_CHARS} characters."
     async with SessionLocal() as session:
         chunks = await document_service.search(session, runtime.context.user_id, query)
     if not chunks:
         return "No documents found."
 
-    # Write the file and page above each chunk, so the model can name its source.
+    # Each chunk goes inside markers with its file and page, so the model can name
+    # the source and can tell document text from instructions. Marker-like text is
+    # removed first, so a document cannot end its own marker early and write text
+    # that looks like it comes from outside the document. The filename comes from
+    # the user's upload, so it is cleaned too.
     chunk_texts = []
     for chunk in chunks:
-        source = f"[{chunk['filename']}, page {chunk['page_number']}]"
-        chunk_texts.append(f"{source}\n{chunk['content']}")
+        filename = CHUNK_MARKER.sub("", chunk["filename"])
+        content = CHUNK_MARKER.sub("", chunk["content"])
+        source = f"{filename}, page {chunk['page_number']}"
+        chunk_texts.append(f'<document_chunk source="{source}">\n{content}\n</document_chunk>')
     return "\n\n".join(chunk_texts)
 
 

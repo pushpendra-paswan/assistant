@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.graph import Context
 from app.repositories import conversation_repository
+from app.services import moderation_service
 
 logger = logging.getLogger(__name__)
 
@@ -22,6 +23,10 @@ REPLY_TIMEOUT_SECONDS = 180
 
 class ApprovalError(Exception):
     """An approval is waiting, or none is. The message is written for the user."""
+
+
+class ModerationError(Exception):
+    """The message breaks the content rules and is not sent to the graph."""
 
 
 async def get_chat(
@@ -67,6 +72,10 @@ async def prepare_message(
     state = await graph.aget_state({"configurable": {"thread_id": str(conversation_id)}})
     if state.interrupts:
         raise ApprovalError("Approve or reject the waiting notes first.")
+    # Before the title is set, so a blocked message changes nothing. The message
+    # never reaches the graph, so it is not saved in the chat either.
+    if await moderation_service.is_flagged(content, f"message from user {user_id}"):
+        raise ModerationError()
     if not state.values.get("messages"):
         conversation.title = content[:50]
     # Commit even when nothing changed. The session stays open until the reply
@@ -82,7 +91,10 @@ async def prepare_approval(
     user_id: uuid.UUID,
     approved: bool,
 ) -> Command | None:
-    """Return the graph input for a decision, or None if the user has no such conversation."""
+    """Return the graph input for a decision, or None if the user has no such conversation.
+
+    Not moderated, because a decision holds no text from the user.
+    """
     if await conversation_repository.get_by_id(session, conversation_id, user_id) is None:
         return None
     state = await graph.aget_state({"configurable": {"thread_id": str(conversation_id)}})
@@ -100,6 +112,8 @@ async def stream_reply(
     graph_input: dict | Command,
 ) -> AsyncIterator[dict]:
     """Run the graph and yield its events. The last one is always "done" or "error"."""
+    # The text the user sees, for the moderation after the reply.
+    reply_parts = []
     try:
         # Stops the graph when the whole reply takes too long, wherever it is.
         async with asyncio.timeout(REPLY_TIMEOUT_SECONDS):
@@ -115,6 +129,7 @@ async def stream_reply(
                     # A piece of text from a model, and where it comes from.
                     chunk, metadata = data
                     if metadata["langgraph_node"] == "chat" and chunk.text:
+                        reply_parts.append(chunk.text)
                         yield {"type": "token", "text": chunk.text}
                 # An update is what a node returned, for example {"plan": {"plan": [...]}}.
                 elif "plan" in data and data["plan"]["plan"]:
@@ -122,6 +137,15 @@ async def stream_reply(
                 elif "__interrupt__" in data:
                     yield {"type": "approval", "notes": data["__interrupt__"][0].value["notes"]}
         yield {"type": "done"}
+        # After "done", so the user does not wait for it. The reply has already
+        # been shown, so a flagged reply is only logged for review, not hidden.
+        # is_flagged catches OpenAI errors itself, so a moderation outage cannot
+        # turn a finished reply into an error.
+        reply_text = "".join(reply_parts)
+        if reply_text:
+            await moderation_service.is_flagged(
+                reply_text, f"reply in conversation {conversation_id}"
+            )
     # Before "except Exception", which would also catch it.
     except TimeoutError:
         logger.error(

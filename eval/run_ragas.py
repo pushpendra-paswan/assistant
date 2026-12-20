@@ -49,9 +49,12 @@ EVAL_EMAIL = "eval@example.com"
 JUDGE_TIMEOUT_SECONDS = 60
 JUDGE_MAX_RETRIES = 2
 
-# The line above each chunk in a search_documents result, for example
-# "[product_catalog.pdf, page 3]". See app/ai/tools.py.
-SOURCE_LINE = re.compile(r"\[.+, page \d+\]")
+# One chunk in a search_documents result, for example
+# <document_chunk source="product_catalog.pdf, page 3">\n...\n</document_chunk>.
+# See app/ai/tools.py. DOTALL lets "." match the line breaks inside a chunk.
+CHUNK_PATTERN = re.compile(
+    r'<document_chunk source="([^"]*)">\n(.*?)\n</document_chunk>', re.DOTALL
+)
 
 ANSWER_RELEVANCY_CATEGORIES = ["factual", "exact", "multi_part", "follow_up", "general"]
 METRIC_NAMES = [
@@ -161,8 +164,9 @@ async def main() -> None:
                     answer_messages = messages[last_user_index + 1 :]
                     response = messages[-1].text
 
-                    # Each search result holds several chunks, each starting with its
-                    # source line. Ragas needs them one by one.
+                    # Each search result holds several chunks, each in its markers.
+                    # Ragas needs them one by one. Each is written as "[source]" and
+                    # its text, as before Milestone 16, so the scores stay comparable.
                     searched = False
                     retrieved_contexts = []
                     for message in answer_messages:
@@ -171,15 +175,10 @@ async def main() -> None:
                                 if tool_call["name"] == "search_documents":
                                     searched = True
                         if message.type == "tool" and message.name == "search_documents":
-                            chunk_lines = []
-                            for line in message.text.splitlines():
-                                if SOURCE_LINE.fullmatch(line) and chunk_lines:
-                                    retrieved_contexts.append("\n".join(chunk_lines).strip())
-                                    chunk_lines = []
-                                chunk_lines.append(line)
-                            # The last chunk, unless the result had none ("No documents found.").
-                            if chunk_lines and SOURCE_LINE.fullmatch(chunk_lines[0]):
-                                retrieved_contexts.append("\n".join(chunk_lines).strip())
+                            # No match for "No documents found." or an error.
+                            for match in CHUNK_PATTERN.finditer(message.text):
+                                source, content = match.groups()
+                                retrieved_contexts.append(f"[{source}]\n{content}".strip())
 
                     # For a follow-up, the judge needs the earlier messages to know
                     # what "And the HX-202?" asks.
