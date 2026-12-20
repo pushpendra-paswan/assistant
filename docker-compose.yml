@@ -63,5 +63,27 @@ services:
       db:
         condition: service_healthy
 
+  # Scores the RAG answers with Ragas. Only started by hand, because of the profile:
+  # docker compose run --rm eval python -m eval.run_ragas
+  eval:
+    build:
+      context: .
+      args:
+        EXTRA_REQUIREMENTS: requirements-eval.txt
+    profiles: ["eval"]
+    user: "1000:1000"
+    volumes:
+      - .:/code
+    environment:
+      # Stops Ragas from sending usage data.
+      RAGAS_DO_NOT_TRACK: "true"
+    depends_on:
+      db:
+        condition: service_healthy
+      mcp:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
 volumes:
   postgres_data:

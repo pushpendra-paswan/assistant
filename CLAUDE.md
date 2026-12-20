@@ -46,6 +46,7 @@ This is a learning project. The code must be easy to read from top to bottom and
 | Login (Milestone 8) | PyJWT, `pwdlib` with Argon2, `email-validator` |
 | Connection pools (Milestone 11) | `psycopg_pool` |
 | Rate limiting (Milestone 13) | Redis (`redis:7-alpine`) and the `redis` Python package |
+| Evaluation only (Milestone 14) | Ragas, in a separate `eval` image, never in the app image |
 | Frontend | One page in plain HTML, CSS and JavaScript |
 | Running it | Docker Compose |
 
@@ -93,8 +94,10 @@ app/
 mcp_server/
   server.py          notes tools over MCP (7)
 frontend/            index.html, style.css, app.js
+samples/             company_handbook.pdf, product_catalog.pdf (14)
+eval/                dataset.jsonl, run_ragas.py, results/ (14)
 alembic/
-docker-compose.yml   Dockerfile   requirements.txt   .env.example
+docker-compose.yml   Dockerfile   requirements.txt   requirements-eval.txt (14)   .env.example
 CLAUDE.md            PROJECT_CONTEXT.md
 ```
 
@@ -303,7 +306,7 @@ The graph does not change. A user can reach only their own data, and the MCP ser
 The project continues with three more milestones, one at a time:
 - **Milestone 11 (done):** connection pools for LangGraph and SQLAlchemy.
 - **Milestone 12 (done):** timeouts and retries for OpenAI, the MCP server and the database.
-- **Milestone 13:** rate limiting per user, with Redis.
+- **Milestone 13 (done):** rate limiting per user, with Redis.
 
 ### Milestone 11: Connection pools
 The graph, the services, the routes and the MCP tools do not change. The app keeps working when the database restarts, and many requests can use the checkpointer and the store at the same time.
@@ -340,6 +343,38 @@ The graph, the services other than the new one, and the response of every allowe
 - `app/api/rate_limits.py` has `check_limits`, which checks the limits in order and raises `HTTPException(status_code=429, ...)` at the first one that is over, and `limit_login` and `limit_register` (the IP from `request.client.host`). `limit_chat` is in `chat.py` and `limit_upload` in `documents.py` (the user from `get_current_user`), because `auth.py` imports `rate_limits.py`, so `rate_limits.py` cannot import `get_current_user`. They are added with the `dependencies` option of the route decorators, so they run before the route and before any stream starts.
 - The lifespan closes the Redis client after `yield`.
 - No rate-limiting library, only this fixed window. No `X-Forwarded-For`, because there is no trusted proxy and anyone could fake it. No token-based or cost-based limits, no limits on other endpoints.
+
+## Production track, part 3
+
+The project continues with three more milestones, one at a time:
+- **Milestone 14:** Ragas evaluation, with a dataset, a script and a baseline score.
+- **Milestone 15:** better retrieval, measured against the baseline.
+- **Milestone 16:** guardrails, checked with the same evaluation.
+
+### Milestone 14: Ragas evaluation and a baseline
+The app's prompts, retrieval, graph and API do not change. One command scores the assistant's RAG answers on a fixed set of questions and saves the results. This milestone records the first score, the baseline.
+- `samples/product_catalog.pdf`: about 8 text-only pages from the same invented company as the handbook, made with a temporary script. The PDF library is not added to any requirements file. Retrieval is made harder on purpose: many products with similar names and exact codes (`HX-220` and `HX-202`), specific weights, prices and battery hours, one fact that needs two pages, and one changed rule with its old and new wording, where the text says which applies.
+- `eval/dataset.jsonl`: about 35 questions, all answered from the two sample PDFs. Each line has `id`, `category`, `question`, `history` (earlier user messages for a follow-up, otherwise empty), `reference` (the correct answer, written from the PDFs) and `expected_sources` (a list of `filename` and `page`, empty when there is none). Categories: 12 `factual`, 6 `exact`, 4 `multi_part`, 4 `follow_up`, 5 `unanswerable` (the reference says the documents do not contain it) and 3 `general` (needs no documents). Every reference is checked against the PDF text.
+- `eval/run_ragas.py`, run as `python -m eval.run_ragas`, enters `lifespan` from `app.main` with `async with` and uses `app.state.graph`. It does not copy the startup code.
+- It creates the test user `eval@example.com` and uploads both PDFs through `document_service`. Each question gets a new thread: each `history` message is sent first, then the question, with `Context(user_id=...)` as in `stream_reply`. Only the last answer is scored. The questions call the graph directly, so they count toward no rate limit.
+- Collected per question: `response` (the text of the last AI message), `retrieved_contexts` (every `search_documents` result after the last user message, split into single chunks at the `[filename, page N]` lines) and `searched`.
+- Scored with `ragas.metrics.collections` and each metric's `ascore`: `Faithfulness`, `ContextPrecision` and `ContextRecall` for questions with retrieved chunks and a reference that is not "not in the documents", `AnswerRelevancy` for `factual`, `exact`, `multi_part`, `follow_up` and `general`, and `AnswerAccuracy` for every category except `general`. The judge comes from `ragas.llms.llm_factory` with an `AsyncOpenAI` client, the embeddings from `ragas.embeddings.OpenAIEmbeddings`. `--judge-model` defaults to the app's chat model.
+- Two checks without a model: `citation_hit` (the answer names every expected file and page) and `search_correct` (a search happened for every category except `general`, and none for `general`).
+- Options: `--limit N` (the first N questions), `--label` (for the file name) and `--concurrency` (default 4).
+- It saves `eval/results/<date>_<label>.json` with every question's scores, response and contexts, the averages overall and per category, the chat, embedding and judge models, the dataset's line count and the git commit. It prints the averages per category and the 5 questions with the lowest scores.
+- A `try/finally` always cleans up, also after an error: the test user's threads in the checkpointer, their facts in the store, and the user, which also deletes their documents.
+- `requirements-eval.txt` starts with `-r requirements.txt` and adds `ragas`, pinned. The `Dockerfile` has a build argument `EXTRA_REQUIREMENTS`, empty by default, so the app image stays without Ragas.
+- `docker-compose.yml` has an `eval` service with `profiles: ["eval"]`, the same image settings as `app` with `EXTRA_REQUIREMENTS=requirements-eval.txt`, `RAGAS_DO_NOT_TRACK=true`, and it waits for `db`, `mcp` and `redis` to be healthy. Run it with `docker compose run --rm eval python -m eval.run_ragas`.
+- `PROJECT_CONTEXT.md` gets a "Baseline" section with the averages of the full run, overall and per category, with the date, the models and the commit. Weak spots go under "Known issues" with the question IDs.
+- No change to the app's behaviour, no CI, and no change to the dataset to raise a score.
+
+## Evaluation
+
+- Quick run, the first 3 questions: `docker compose run --rm eval python -m eval.run_ragas --limit 3 --label quick`
+- Full run: `docker compose run --rm eval python -m eval.run_ragas --label <name>`
+- After changing prompts, retrieval, chunking or models, run the full evaluation and compare it with the latest baseline. Report the numbers.
+- Judge a change by the averages over the whole dataset, not by single questions.
+- Never change the dataset to make a score look better. Change it only when a reference answer is wrong, and say so.
 
 ## Checking the work
 
