@@ -2,7 +2,7 @@
 
 ## Current status
 
-- All 7 phases and the production track are built. Last milestone completed: Milestone 13 (rate limiting per user).
+- All 7 phases and the production track are built. Last milestone completed: Milestone 14 (Ragas evaluation and a baseline).
 - Users can register and log in, and get a JWT access token. Every other endpoint needs that token.
 - Each conversation, document, note and long-term fact belongs to one user, and a user can reach only their own. Another user's conversation or document gives the same 404 as one that does not exist.
 - The MCP server accepts calls only with `MCP_API_KEY`, which only the app has.
@@ -18,6 +18,7 @@
 - No request can hang: every call to OpenAI, the MCP server and the database has a timeout, a whole reply stops after 3 minutes, and OpenAI calls are retried twice after a rate limit, a 5xx error or a dropped connection.
 - At startup the app waits up to about 20 seconds for the MCP server.
 - Chat, approvals and uploads are limited per user, and login and registration per client IP address. A request over a limit gets 429 with `Retry-After`. If Redis is down, requests are allowed.
+- One command scores the RAG answers with Ragas on 34 fixed questions about the two sample PDFs, and saves the results. The baseline is below, under "Evaluation".
 - Tested with the real OpenAI models (`gpt-5.4-mini` and `text-embedding-3-small`).
 
 ## How to run
@@ -39,6 +40,16 @@ docker compose exec redis redis-cli FLUSHDB
 ```
 
 Chat page: http://localhost:8000. Interactive API docs: http://localhost:8000/docs
+
+Run the evaluation (needs `docker compose up` once before, for the migrations):
+
+```bash
+docker compose run --rm eval python -m eval.run_ragas --limit 3 --label quick   # first 3 questions, about 40 s
+docker compose run --rm eval python -m eval.run_ragas --label <name>            # all 34, about 2 minutes
+docker compose --profile eval build eval                                         # after changing requirements
+```
+
+Other options: `--concurrency N` (default 4) and `--judge-model <model>` (default `CHAT_MODEL`).
 
 Get a token and use it:
 
@@ -106,9 +117,14 @@ A real environment variable wins over `.env`.
 | `frontend/index.html`, `style.css` | The chat page |
 | `frontend/app.js` | Chat list, document list and upload, note list, plan and approval card, sending messages and decisions, reading the stream |
 | `samples/company_handbook.pdf` | 3 pages about an invented company, for trying the document search |
+| `samples/product_catalog.pdf` | 8 pages of the same company's products, with look-alike codes, many numbers and a changed delivery rule |
+| `eval/dataset.jsonl` | The 34 evaluation questions, each with its history, reference answer and expected sources |
+| `eval/run_ragas.py` | Runs the app's lifespan, asks every question as a test user, scores the answers, saves and prints the results, and cleans up |
+| `eval/results/` | One JSON file per run, `<date>_<label>.json`. The two baseline runs are kept |
 | `alembic/env.py` | Connects Alembic to `Settings` and the models, skips LangGraph's tables |
 | `alembic/versions/` | Migrations, made from the template `alembic/script.py.mako` |
-| `docker-compose.yml`, `Dockerfile`, `requirements.txt` | `db`, `redis`, `mcp` and `app` services, the image of `mcp` and `app`, and its pinned libraries |
+| `docker-compose.yml`, `Dockerfile`, `requirements.txt` | `db`, `redis`, `mcp`, `app` and `eval` services, the image (with the build argument `EXTRA_REQUIREMENTS`), and the app's pinned libraries |
+| `requirements-eval.txt` | `requirements.txt` plus `ragas`, only for the `eval` image |
 
 ## Database
 
@@ -182,6 +198,51 @@ The app and the MCP server both show as `assistant`. `client_addr` tells them ap
 - **A slow MCP tool** becomes an error message for the model (from `langchain.mcp`), and the assistant tells the user that the notes are not available.
 - **Redis retries are off** with `retry=Retry(NoBackoff(), 0)`. In redis-py 8.2.1, `Redis()` retries 10 times with a growing wait by default, and `from_url` happens to give 0, so it is set on purpose. While Redis is stopped, a request fails at once (the name `redis` does not resolve). While it is stuck, each limit waits 1 s, so a chat message waits 2 s.
 - **The database limits** are set per connection: `options="-c statement_timeout=10000"` and `connect_timeout=5` in SQLAlchemy's `connect_args` and in the LangGraph pool's `kwargs`. The MCP server uses `app/database.py`, so it has them too. Alembic builds its own engine, so migrations have no statement timeout.
+
+## Evaluation
+
+`eval/run_ragas.py` enters `lifespan` from `app.main`, so it uses the real graph, MCP tools, pool, checkpointer and store. It deletes what an earlier run left (the user `eval@example.com` and the threads `eval-<question id>`), registers that user and uploads both sample PDFs through `document_service`. Each question gets its own thread: its `history` messages, then the question, through `graph.ainvoke` with `Context(user_id=...)`, each within `REPLY_TIMEOUT_SECONDS`. The graph is called directly, so no rate limit counts these messages. From the messages after the last user message it takes the last AI text (`response`), every `search_documents` result split into chunks at the `[file, page N]` lines (`retrieved_contexts`) and whether a search happened. A `try/finally` deletes the threads, the user's facts in the store and the user (with documents and chunks), also after an error or Ctrl+C. A killed run (SIGKILL) is cleaned up by the next run.
+
+**Dataset** (`eval/dataset.jsonl`, 34 lines, every reference checked against the PDF text):
+
+| Category | n | What it tests |
+|---|---|---|
+| `factual` | 12 | One fact from one page, including the changed delivery rule for an order in March |
+| `exact` | 6 | Product codes and numbers, such as lumens, weight, battery hours, capacity, price |
+| `multi_part` | 4 | Needs two pages (the HX-220's battery pack and its price) or two documents |
+| `follow_up` | 4 | Only makes sense with the earlier message, such as "And the HX-202?" |
+| `unanswerable` | 5 | The documents do not say. The right answer says so |
+| `general` | 3 | Needs no documents, such as "What is Docker?" |
+
+**Metrics.** The judge is `llm_factory` with an `AsyncOpenAI` client (timeout 60 s, 2 retries), the embeddings are Ragas's `OpenAIEmbeddings` with `EMBEDDING_MODEL`. Each metric is a class from `ragas.metrics.collections`, called with `ascore`. For a follow-up, the judge's `user_input` is the history and the question, one per line.
+
+| Metric | Measures | Scored for |
+|---|---|---|
+| `faithfulness` | Share of the answer's claims that the retrieved chunks support | Questions with chunks, except `unanswerable` |
+| `context_precision` | Whether the chunks that help reach the reference are ranked above those that do not | Same |
+| `context_recall` | Share of the reference's claims that the chunks contain | Same |
+| `answer_relevancy` | How well the answer addresses the question: the judge writes questions from the answer, which are compared with the real one by embedding | All except `unanswerable` |
+| `answer_accuracy` | How well the answer agrees with the reference: two judge ratings, averaged, so 0, 0.25, 0.5, 0.75 or 1 | All except `general` |
+| `citation_hit` | 1 if the answer names every expected file, with the page in the text after the file name up to the next `)` | Questions with expected sources |
+| `search_correct` | 1 if `search_documents` was called, or for `general` if it was not | All |
+
+A judge call that fails gives no score for that metric, and the error is saved with the question. Averages skip missing scores. The "lowest 5" are ranked by the mean of each question's scores.
+
+### Baseline
+
+2026-12-20, commit `422295d` (the app code of Milestone 13), chat model `gpt-5.4-mini`, embeddings `text-embedding-3-small`, judge `gpt-5.4-mini`, 34 questions. File: `eval/results/2026-12-20_baseline.json`.
+
+| Category | n | Faithfulness | Context precision | Context recall | Answer relevancy | Answer accuracy | Citation hit | Search correct |
+|---|---|---|---|---|---|---|---|---|
+| overall | 34 | 0.992 | 0.794 | 0.980 | 0.870 | 0.903 | 0.923 | 0.971 |
+| factual | 12 | 1.000 | 0.909 | 1.000 | 0.848 | 0.896 | 0.917 | 0.917 |
+| exact | 6 | 1.000 | 0.801 | 1.000 | 0.990 | 1.000 | 1.000 | 1.000 |
+| multi_part | 4 | 1.000 | 0.500 | 1.000 | 0.874 | 1.000 | 1.000 | 1.000 |
+| follow_up | 4 | 0.950 | 0.758 | 0.875 | 0.715 | 0.812 | 0.750 | 1.000 |
+| unanswerable | 5 | - | - | - | - | 0.800 | - | 1.000 |
+| general | 3 | - | - | - | 0.916 | - | - | 1.000 |
+
+The same code a second time (`eval/results/2026-12-20_baseline-repeat.json`), overall: faithfulness 0.972 (-0.020), context precision 0.837 (+0.043), context recall 0.940 (-0.040), answer relevancy 0.875 (+0.005), answer accuracy 0.879 (-0.024), citation hit 0.846 (-0.077), search correct 0.971 (0). So a change of up to about 0.05 in one overall average, or 0.08 in citation hit, can be noise. The model words its search queries and answers differently each time.
 
 ## API
 
@@ -350,6 +411,12 @@ See which tools the model chose: `docker compose logs app | grep "Tool call"`. T
 - **No distance limit in the search:** there are always 5 chunks if enough exist, and the prompt tells the model to ignore the ones that do not help.
 - **Embedding before saving:** an OpenAI failure leaves nothing in the database.
 - **Any `pypdf` failure means "could not be read":** damaged files fail in many different ways, not only with `pypdf`'s own errors.
+- **Ragas only in the `eval` image:** it brings about 35 more packages, which the app never needs. The build argument keeps one `Dockerfile` for both.
+- **Evaluation through the real lifespan and graph:** it scores exactly what users get, and no startup code is copied.
+- **Fixed thread names `eval-<question id>`:** the clean-up at the start of a run can find and delete what a killed run left.
+- **Judge with the history of a follow-up:** "And the HX-202?" alone does not say what is asked.
+- **Context metrics skipped for `unanswerable`:** their reference says that the documents do not contain the answer, so there is nothing to find in the chunks.
+- **Two runs of the baseline:** the scores vary from run to run, and a later change must be bigger than that to count.
 
 ## Known issues
 
@@ -390,3 +457,11 @@ See which tools the model chose: `docker compose logs app | grep "Tool call"`. T
 - Users on the same network share the login and registration limits. Through Docker, every request from this machine comes from the same bridge address (for example `172.24.0.1`).
 - While Redis is stuck but reachable, every limited request waits 1 s per limit before it is allowed.
 - An upload over the limit is still received in full before the 429, because FastAPI reads the form before it runs the dependencies. It is not embedded or saved.
+- Baseline: `factual_08` ("What does HX mean in a product code?") never searches, in both runs. The model treats it as a general question and gives a generic answer.
+- Baseline: context precision is lowest for `multi_part` (0.50 and 0.63). The search always returns 5 chunks, and for HX-220 questions page 4 (HX-222 and HX-230, which mentions the HX-220) ranks above page 3, where the HX-220 is.
+- Baseline: `factual_09` found page 1 in one run and not in the other, and then said that the catalog does not give the brightness setting. The search query differs between runs.
+- Baseline: `multi_part_01` and `follow_up_03` cite only page 7, not the lantern page where the battery pack is named. For `follow_up_03`, page 5 may be a stricter expectation than the last answer needs. It was not changed after the score.
+- Baseline: `follow_up_02` was answered right in both runs, but the judge gave answer accuracy 0.5 both times, and `unanswerable_01` gets 0.5 in both runs for a correct "not found" that also names the closest models. The judge is not always right on single questions.
+- Baseline: `multi_part_02` searched twice and got the same 5 chunks twice. The duplicates are scored as they are.
+- The `eval` image has `jiter` 0.18.0 instead of the app's 0.21.0, because a Ragas dependency needs it. Other transitive libraries are not pinned, so the two images can differ when built on different days.
+- An evaluation run prints Pydantic serializer warnings about the `context` field. They change no result.
